@@ -15,4 +15,4 @@ flux2 = "2.10.1"
 fnox = { version = "v1.50.0", workflow = "release.yml" }
 vault = "2.2.2"
 jq = "1.8.2"
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
