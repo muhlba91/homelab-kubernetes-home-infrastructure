@@ -3,7 +3,7 @@ module github.com/muhlba91/homelab-kubernetes-home-infrastructure
 go 1.27.4
 
 require (
-	github.com/muhlba91/pulumi-shared-library v0.0.0-20261201230443-42c667a72d18
+	github.com/muhlba91/pulumi-shared-library v0.0.0-20261203021049-5cfa2a157bb2
 	github.com/pulumi/pulumi-command/sdk v1.3.0
 	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.0
 	github.com/pulumi/pulumi/sdk/v3 v3.279.0
@@ -81,7 +81,7 @@ require (
 	github.com/pkg/term v1.1.0 // indirect
 	github.com/pulumi/appdash v0.0.0-20231130102222-75f619a67231 // indirect
 	github.com/pulumi/pulumi-cloud-sdk/go v1.20261125.0 // indirect
-	github.com/pulumi/pulumi-gcp/sdk/v10 v10.5.0 // indirect
+	github.com/pulumi/pulumi-gcp/sdk/v10 v10.6.0 // indirect
 	github.com/pulumi/pulumi-google-native/sdk v0.32.0 // indirect
 	github.com/pulumi/pulumi-random/sdk/v4 v4.21.6 // indirect
 	github.com/pulumi/pulumi-vault/sdk/v7 v7.14.1 // indirect
