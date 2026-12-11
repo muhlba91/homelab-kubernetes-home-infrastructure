@@ -214,6 +214,7 @@ outputs/
 export.json
 *.bkp
 gcp-*-key.json
+work/
 
 # mise
 mise.local.toml
