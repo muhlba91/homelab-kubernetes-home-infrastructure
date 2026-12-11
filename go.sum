@@ -273,6 +273,8 @@ github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.0 h1:j8AXoFbwYDS4DqeQ8bg9f733GL
 github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.0/go.mod h1:egs4a1Hh9d6jbRg294xpakgdSBdSy80hnFOQmF6V7I4=
 github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.1 h1:NBFc5OqErNr3CE/ucWjpMOmj10KGYwdn5Y0iJGAjRl8=
 github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.1/go.mod h1:44QBs5gQgCEoXHZ8W4Blx9KMUfuf2xkaCpeg6aQJEV4=
+github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.2 h1:40GWzZv7tl/rCbYsoBToxpFti3P5Zn/662CJG7i3TTI=
+github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.2/go.mod h1:44QBs5gQgCEoXHZ8W4Blx9KMUfuf2xkaCpeg6aQJEV4=
 github.com/pulumi/pulumi-random/sdk/v4 v4.21.6 h1:BJwl6OVO9rVhHeiqJaujCOG7R4ZXBr0mypWNuuaCQfA=
 github.com/pulumi/pulumi-random/sdk/v4 v4.21.6/go.mod h1:DEp9uhlSMfmPZZ1qFBzUUv9K2fWZa9bB+e0bpjsE5IY=
 github.com/pulumi/pulumi-vault/sdk/v7 v7.14.1 h1:YE7Bjp7pFy21KS81neuChUO5fxL3s/JxEAtWveWipOA=
