@@ -18,20 +18,12 @@ To create the infrastructure and deploy the cluster, a [Pulumi Stack](https://ww
 
 ### Installing the Node
 
-The node runs [Flatcar Container Linux](https://www.flatcar.org) with [k3s](https://k3s.io). Pulumi renders the Butane template `assets/flatcar/butane.yml.j2` to Ignition and writes it to `outputs/<site>/ignition.json`, which is also uploaded to the assets bucket like the other output files. The install needs the Ignition first, so create only the resources it depends on:
-
-```bash
-# list the resource URNs
-pulumi stack --show-urns
-
-# create the SSH keys, the k3s token and the Ignition
-pulumi up --target <URN of ed25519-key-flatcar-core> --target <URN of ed25519-key-flatcar-ssh-host> --target <URN of k3s-token> --target <URN of the ignition.json object>
-```
-
-The node is installed from that Ignition:
+The node runs [Flatcar Container Linux](https://www.flatcar.org) with [k3s](https://k3s.io). Pulumi renders the Butane template `assets/flatcar/butane.yml.j2` to Ignition and writes it to `outputs/<site>/ignition.json`, which is also uploaded to the assets bucket like the other output files. On a new site, run `pulumi up` (see [Deploying the Stack](#deploying-the-stack)): the Ignition is written first, then Pulumi waits up to 60 minutes for k3s on the node. Install the node from that Ignition (`outputs/<site>/ignition.json` or the assets bucket) meanwhile:
 
 - bare metal: boot the Flatcar live ISO and run `flatcar-install -d <disk> -i ignition.json`, with the disk from `flatcar.machine.storage.disk`
 - virtual machine: the Ignition is passed via `fw_cfg`
+
+Before reinstalling a node, wipe the install disk (never the Ceph disks) from the live system with `blkdiscard -f <disk>`, or `blkdiscard -z -f <disk>` if discard is not supported: `flatcar-install` leaves the rest of the disk, including the old `DATA` filesystem, and Ignition would reuse it.
 
 On first boot, Ignition partitions the disk into `ROOT` and `DATA`. `DATA` is mounted at `/var` and holds the k3s data (etcd, images), the kubelet and the Rook mon store.
 
@@ -59,7 +51,7 @@ The stack can be deployed via:
 pulumi up
 ```
 
-The program waits for k3s on the node over SSH (as `core`, with a key generated per stack), writes `outputs/<site>/admin.conf` and installs Cilium. The stack outputs `ssh` (user, key pair and the node's host key, also generated per stack) and `k3s` (version and token) hold the secrets; they are not stored in Vault:
+The program waits for k3s on the node over SSH (as `core`, with a key generated per stack), writes `outputs/<site>/admin.conf` and installs Cilium. The kubeconfig is fetched again when the Ignition changes and in every new month, because its client certificate is valid for 365 days and k3s renews it on the node only, when k3s starts (upgrades, reboots). The fetch waits for the node, up to 60 minutes. The stack outputs `ssh` (user, key pair and the node's host key, also generated per stack) and `k3s` (version and token) hold the secrets; they are not stored in Vault:
 
 ```bash
 # the private key of core, and the host key to add to known_hosts
@@ -76,8 +68,8 @@ The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrad
 Configuration changes are applied by running Ignition again on a reset node. A reset deletes everything on the `ROOT` partition except the kept paths; the `DATA` partition (`/var`) is not touched and Ignition reuses it. Always use an Ignition rendered from the current state of the repository: it installs the pinned k3s version, and an older Ignition would downgrade k3s.
 
 ```bash
-# render the Ignition, then copy outputs/<site>/ignition.json to the node
-pulumi up --target <URN of the ignition.json object>
+# render the Ignition (this also deploys the stack), then copy outputs/<site>/ignition.json to the node
+pulumi up
 
 # on the node: replace the Ignition, reset and reboot
 sudo cp ignition.json /oem/config.ign
@@ -87,7 +79,7 @@ sudo systemctl reboot
 
 ### Recreating the Virtual Machine
 
-If the VM is recreated with new disks for the same stack, install it again from the Ignition. `k3s-kubeconfig` and `helm-cilium` are create-only Pulumi commands, so they need to be replaced (`k3s-kubeconfig` also re-runs when the Ignition changes):
+If the VM is recreated with new disks for the same stack, install it again from the Ignition. `k3s-kubeconfig` and `helm-cilium` are create-only Pulumi commands, so they need to be replaced (`k3s-kubeconfig` also re-runs when the Ignition changes or a new month starts):
 
 ```bash
 # list the resource URNs

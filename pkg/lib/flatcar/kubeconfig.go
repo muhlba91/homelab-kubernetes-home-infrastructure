@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/pulumi/pulumi-command/sdk/go/command/remote"
 	k8sProvider "github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes"
@@ -22,6 +23,9 @@ const (
 	kubeconfigTimeout = "60m"
 	// dialTimeoutSeconds is the timeout of a single SSH connection attempt.
 	dialTimeoutSeconds = 30
+	// refreshLayout formats the monthly refresh trigger: the client certificate of the kubeconfig is valid for 365 days
+	// and k3s renews it on the node only, when k3s starts.
+	refreshLayout = "2006-01"
 )
 
 // fetchKubeconfig waits for k3s on the node, fetches its kubeconfig over SSH and creates a Kubernetes provider.
@@ -29,7 +33,7 @@ const (
 // ctx: Pulumi context.
 // ipv4: the IPv4 address of the node.
 // privateKey: the generated private SSH key in OpenSSH format.
-// ignition: the Ignition config; a change fetches the kubeconfig again.
+// ignition: the Ignition config; a change fetches the kubeconfig again, as does a new month.
 func fetchKubeconfig(
 	ctx *pulumi.Context,
 	ipv4 string,
@@ -53,7 +57,7 @@ func fetchKubeconfig(
 		Create:   pulumi.String("sh -s"),
 		Stdin:    pulumi.String(string(script)),
 		Logging:  remote.LoggingStderr,
-		Triggers: pulumi.Array{ignition},
+		Triggers: pulumi.Array{ignition, pulumi.String(time.Now().UTC().Format(refreshLayout))},
 	}, pulumi.AdditionalSecretOutputs([]string{"stdout"}), pulumi.Timeouts(&pulumi.CustomTimeouts{
 		Create: kubeconfigTimeout,
 		Update: kubeconfigTimeout,
