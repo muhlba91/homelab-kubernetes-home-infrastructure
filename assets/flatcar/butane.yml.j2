@@ -148,7 +148,7 @@ storage:
               find_multipaths yes
               path_selector "round-robin 0"
           }
-    # logind caps the shutdown inhibitor delay; keep it above the kubelet's total grace period (240s)
+    # logind caps the shutdown inhibitor delay; k3s-drain holds the shutdown at most this long
     - path: /etc/systemd/logind.conf.d/10-inhibit-delay.conf
       mode: 0644
       overwrite: true
@@ -199,25 +199,59 @@ storage:
           kube-scheduler-arg:
             - bind-address=0.0.0.0
           kubelet-arg:
-            - config-dir=/etc/rancher/k3s/kubelet.conf.d
             - max-pods=250
             - rotate-server-certificates=true
             - seccomp-default=true
-    # pods stop by priority: apps first, then cluster-critical, Rook and Cilium agents (node-critical) last
-    - path: /etc/rancher/k3s/kubelet.conf.d/10-graceful-shutdown.conf
-      mode: 0644
+    # k3s-drain.service runs it under a logind delay lock, which reboots and poweroffs through logind wait for
+    - path: /opt/bin/k3s-drain
+      mode: 0755
       overwrite: true
       contents:
         inline: |
-          apiVersion: kubelet.config.k8s.io/v1beta1
-          kind: KubeletConfiguration
-          shutdownGracePeriodByPodPriority:
-            - priority: 0
-              shutdownGracePeriodSeconds: 120
-            - priority: 2000000000
-              shutdownGracePeriodSeconds: 60
-            - priority: 2000001000
-              shutdownGracePeriodSeconds: 60
+          #!/bin/sh
+          # drains the node when a shutdown starts, so Ceph stops only after every RBD volume is unmapped
+          set -eu
+
+          kubectl() { /opt/bin/k3s kubectl "$@"; }
+          mapped() { find /sys/bus/rbd/devices -mindepth 1 -maxdepth 1 2>/dev/null | wc -l; }
+          preparing() {
+            busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+              org.freedesktop.login1.Manager PreparingForShutdown | grep -q true
+          }
+          node=$(hostname)
+          fifo=/run/k3s-drain.fifo
+          rm -f "${fifo}"
+          mkfifo "${fifo}"
+          # unquoted: either PID may be unset
+          trap 'rm -f "${fifo}"; kill ${monitor:-} ${uncordon:-} 2>/dev/null || true' EXIT
+          # opened read-write, so busctl starts without waiting for a reader
+          exec 3<>"${fifo}"
+
+          busctl monitor --json=short \
+            --match "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'" >&3 &
+          monitor=$!
+
+          # the drain of the previous shutdown left the node cordoned
+          (until kubectl uncordon "${node}" >/dev/null 2>&1; do sleep 10; done) &
+          uncordon=$!
+
+          # a shutdown that started before the monitor subscribed is seen by the property
+          if ! preparing; then
+            grep -q -m1 'PrepareForShutdown.*"data":\[true\]' <&3
+          fi
+          kill "${uncordon}" 2>/dev/null || true
+
+          echo "shutdown started, draining ${node}"
+          # the Rook pods keep running until systemd stops them, so the other pods can still unmount their volumes;
+          # 150s for the drain and 90s for the unmaps stay below logind's InhibitDelayMaxSec
+          if kubectl drain "${node}" --pod-selector='!rook_cluster' --ignore-daemonsets --delete-emptydir-data \
+            --force --disable-eviction --timeout=150s; then
+            for _ in $(seq 45); do
+              [ "$(mapped)" -eq 0 ] && break
+              sleep 2
+            done
+          fi
+          echo "drained ${node}, mapped RBD devices: $(mapped)"
 systemd:
   units:
     # mounted after switch-root, not by Ignition: Flatcar's initrd keeps the symlink that makes /etc writable in ROOT's /var
@@ -247,6 +281,23 @@ systemd:
         [Service]
         Type=oneshot
         ExecStart=/usr/sbin/resize2fs /dev/disk/by-partlabel/ROOT
+
+        [Install]
+        WantedBy=multi-user.target
+    # replaces kubelet graceful shutdown: drains the node before systemd stops k3s and the Ceph pods
+    - name: k3s-drain.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Drain the node before shutdown
+        After=k3s.service
+
+        [Service]
+        ExecStart=/usr/bin/systemd-inhibit --what=shutdown --mode=delay --who=k3s-drain "--why=drain before shutdown" /opt/bin/k3s-drain
+        # a failure before a shutdown, such as busctl at boot, must not leave the node without the lock;
+        # no restart after a drain, which would take the lock again
+        Restart=on-failure
+        RestartSec=5
 
         [Install]
         WantedBy=multi-user.target
