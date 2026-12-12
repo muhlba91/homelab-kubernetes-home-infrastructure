@@ -1,6 +1,7 @@
 package flatcar
 
 import (
+	"errors"
 	"os"
 
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/random"
@@ -19,6 +20,8 @@ import (
 const (
 	// k3sTokenLength is the length of the generated k3s token.
 	k3sTokenLength = 48
+	// sshUser is the user that Pulumi and the owner log in as.
+	sshUser = "core"
 	// secretFileMode is the mode of written files that hold secrets.
 	secretFileMode os.FileMode = 0o600
 )
@@ -36,6 +39,12 @@ func CreateCluster(
 	networkConfig *network.Config,
 	ciliumConfig *cilModel.Config,
 ) (*clusterModel.Data, error) {
+	if flatcarConfig.Machine.Storage == nil || flatcarConfig.Machine.Storage.Disk == "" {
+		errStorage := errors.New("flatcar.machine.storage.disk is required")
+		log.Error().Err(errStorage).Msg("[flatcar] failed to validate storage config")
+		return nil, errStorage
+	}
+
 	k3s, errK3s := readK3sRelease()
 	if errK3s != nil {
 		return nil, errK3s
@@ -45,6 +54,11 @@ func CreateCluster(
 	if errKey != nil {
 		log.Error().Err(errKey).Msg("[flatcar] failed to create ssh key")
 		return nil, errKey
+	}
+	hostKey, errHostKey := tls.Create(ctx, "flatcar-ssh-host", &tls.CreateOptions{Algorithm: tls.AlgorithmED25519})
+	if errHostKey != nil {
+		log.Error().Err(errHostKey).Msg("[flatcar] failed to create ssh host key")
+		return nil, errHostKey
 	}
 	token, errToken := random.CreatePassword(ctx, "k3s-token", &random.PasswordOptions{Length: k3sTokenLength})
 	if errToken != nil {
@@ -59,6 +73,7 @@ func CreateCluster(
 		networkConfig,
 		k3s,
 		sshKey.PublicKeyOpenssh,
+		hostKey,
 		token.Password,
 	)
 	if errIgnition != nil {
@@ -76,9 +91,16 @@ func CreateCluster(
 	}
 	cilium.DeployCilium(ctx, ciliumConfig, pulumi.DependsOn([]pulumi.Resource{kubeconfigCmd}))
 
-	ctx.Export("k3sVersion", pulumi.String(k3s.Version))
-	ctx.Export("sshPrivateKey", sshKey.PrivateKeyOpenssh)
-	ctx.Export("k3sToken", token.Password)
+	ctx.Export("k3s", pulumi.Map{
+		"version": pulumi.String(k3s.Version),
+		"token":   token.Password,
+	})
+	ctx.Export("ssh", pulumi.Map{
+		"user":          pulumi.String(sshUser),
+		"privateKey":    sshKey.PrivateKeyOpenssh,
+		"publicKey":     sshKey.PublicKeyOpenssh,
+		"hostPublicKey": hostKey.PublicKeyOpenssh,
+	})
 
 	return &clusterModel.Data{
 		Kubeconfig: kubeconfig,

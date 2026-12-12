@@ -45,7 +45,7 @@ func fetchKubeconfig(
 	cmd, errCmd := remote.NewCommand(ctx, "k3s-kubeconfig", &remote.CommandArgs{
 		Connection: remote.ConnectionArgs{
 			Host:           pulumi.String(ipv4),
-			User:           pulumi.String("core"),
+			User:           pulumi.String(sshUser),
 			PrivateKey:     privateKey,
 			DialErrorLimit: pulumi.Int(-1),
 			PerDialTimeout: pulumi.Int(dialTimeoutSeconds),

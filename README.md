@@ -24,14 +24,16 @@ The node runs [Flatcar Container Linux](https://www.flatcar.org) with [k3s](http
 # list the resource URNs
 pulumi stack --show-urns
 
-# create the SSH key, the k3s token and the Ignition
-pulumi up --target <URN of ed25519-key-flatcar-core> --target <URN of k3s-token> --target <URN of the ignition.json object>
+# create the SSH keys, the k3s token and the Ignition
+pulumi up --target <URN of ed25519-key-flatcar-core> --target <URN of ed25519-key-flatcar-ssh-host> --target <URN of k3s-token> --target <URN of the ignition.json object>
 ```
 
 The node is installed from that Ignition:
 
-- bare metal: boot the Flatcar live ISO and run `flatcar-install -d <disk> -i ignition.json` (the stack `vie` installs to `/dev/nvme0n1`)
+- bare metal: boot the Flatcar live ISO and run `flatcar-install -d <disk> -i ignition.json`, with the disk from `flatcar.machine.storage.disk`
 - virtual machine: the Ignition is passed via `fw_cfg`
+
+On first boot, Ignition partitions the disk into `ROOT` and `DATA`. `DATA` is mounted at `/var` and holds the k3s data (etcd, images), the kubelet and the Rook mon store.
 
 Extra SSH public keys for the `core` user can be added to `assets/ssh/`, one key per `*.pub` file.
 
@@ -57,15 +59,31 @@ The stack can be deployed via:
 pulumi up
 ```
 
-The program waits for k3s on the node over SSH (as `core`, with a key generated per stack), writes `outputs/<site>/admin.conf` and installs Cilium. The SSH private key and the k3s token are secret stack outputs, not stored in Vault:
+The program waits for k3s on the node over SSH (as `core`, with a key generated per stack), writes `outputs/<site>/admin.conf` and installs Cilium. The stack outputs `ssh` (user, key pair and the node's host key, also generated per stack) and `k3s` (version and token) hold the secrets; they are not stored in Vault:
 
 ```bash
-pulumi stack output --show-secrets sshPrivateKey
+# the private key of core, and the host key to add to known_hosts
+pulumi stack output ssh --show-secrets --json | jq -r .privateKey
+pulumi stack output ssh --show-secrets --json | jq -r .hostPublicKey
 ```
 
 Flux is not installed by Pulumi: the CI pipeline runs `flux bootstrap github` for `cluster-bootstrap/<site>/` after `pulumi up`.
 
 The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current Stable release and updates itself (`update_engine`, reboots are disabled for now).
+
+### Changing the Node Configuration
+
+Configuration changes are applied by running Ignition again on a reset node. A reset deletes everything on the `ROOT` partition except the kept paths; the `DATA` partition (`/var`) is not touched and Ignition reuses it. Always use an Ignition rendered from the current state of the repository: it installs the pinned k3s version, and an older Ignition would downgrade k3s.
+
+```bash
+# render the Ignition, then copy outputs/<site>/ignition.json to the node
+pulumi up --target <URN of the ignition.json object>
+
+# on the node: replace the Ignition, reset and reboot
+sudo cp ignition.json /oem/config.ign
+sudo flatcar-reset --keep-machine-id --keep-paths /etc/rancher/node
+sudo systemctl reboot
+```
 
 ### Recreating the Virtual Machine
 
@@ -234,6 +252,9 @@ flatcar:
     network:
       ipv4: the static IPv4 address to set (IPv6 comes from router advertisements)
       mac: the MAC address of the network interface
+    storage:
+      disk: the install disk as a stable /dev/disk/by-id path, also passed to flatcar-install; Ignition partitions it again on every reset
+      rootSizeGiB: the size of the ROOT partition in GiB; DATA takes the rest of the disk (optional, default: 64)
 ```
 
 ### Cluster Integration

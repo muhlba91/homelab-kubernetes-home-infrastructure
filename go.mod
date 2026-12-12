@@ -7,6 +7,7 @@ require (
 	github.com/muhlba91/pulumi-shared-library v0.0.0-20261212015332-32a36434b15b
 	github.com/pulumi/pulumi-command/sdk v1.3.0
 	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.2
+	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.3
 	github.com/pulumi/pulumi/sdk/v3 v3.280.0
 	github.com/pulumiverse/pulumi-scaleway/sdk v1.64.0
 	github.com/rs/zerolog v1.35.1
@@ -88,7 +89,6 @@ require (
 	github.com/pulumi/pulumi-gcp/sdk/v10 v10.6.0 // indirect
 	github.com/pulumi/pulumi-google-native/sdk v0.32.0 // indirect
 	github.com/pulumi/pulumi-random/sdk/v4 v4.21.6 // indirect
-	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.3 // indirect
 	github.com/pulumi/pulumi-vault/sdk/v7 v7.14.1 // indirect
 	github.com/pulumiverse/pulumi-time/sdk v0.1.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect

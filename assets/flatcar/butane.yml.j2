@@ -13,13 +13,34 @@ kernel_arguments:
     - intel_iommu=on
     - iommu=pt
 storage:
+  # DATA holds /var, so a reset wipes only ROOT
+  disks:
+    - device: {{ .flatcar.Machine.Storage.Disk }}
+      wipe_table: false
+      partitions:
+        - number: 9
+          label: ROOT
+          size_mib: {{ .flatcar.Machine.Storage.RootSizeMiB }}
+          resize: true
+        - number: 10
+          label: DATA
+          size_mib: 0
+  filesystems:
+    - device: /dev/disk/by-partlabel/DATA
+      format: ext4
+      label: DATA
+      path: /var
+      wipe_filesystem: false
+      with_mount_unit: true
   files:
     - path: /etc/hostname
       mode: 0644
+      overwrite: true
       contents:
         inline: {{ .flatcar.Machine.Hostname }}
     - path: /etc/systemd/network/00-wan0.network
       mode: 0644
+      overwrite: true
       contents:
         inline: |
           [Match]
@@ -35,12 +56,42 @@ storage:
 {{- end }}
     - path: /etc/ssh/sshd_config.d/10-access.conf
       mode: 0600
+      overwrite: true
       contents:
         inline: |
           AllowUsers core
           PermitRootLogin no
           PasswordAuthentication no
           KbdInteractiveAuthentication no
+          HostKey /etc/ssh/ssh_host_ed25519_key
+    - path: /etc/ssh/ssh_host_ed25519_key
+      mode: 0600
+      overwrite: true
+      contents:
+        inline: {{ printf "%q" .sshHostKey.Private }}
+    - path: /etc/ssh/ssh_host_ed25519_key.pub
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: {{ .sshHostKey.Public }}
+    # replaces Flatcar's DHCP-on-every-interface default
+    - path: /etc/systemd/network/zz-default.network
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          [Match]
+          Name=*
+
+          [Link]
+          Unmanaged=yes
+    - path: /etc/systemd/journald.conf.d/10-size.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          [Journal]
+          SystemMaxUse=2G
     - path: /etc/flatcar/update.conf
       mode: 0644
       overwrite: true
@@ -51,12 +102,14 @@ storage:
 {{- if .gates.Nvidia }}
     - path: /etc/flatcar/enabled-sysext.conf
       mode: 0644
+      overwrite: true
       contents:
         inline: |
           nvidia-drivers-570-open
 {{- end }}
     - path: /etc/sysctl.d/90-kubernetes.conf
       mode: 0644
+      overwrite: true
       contents:
         inline: |
           net.core.bpf_jit_harden=1
@@ -65,6 +118,7 @@ storage:
           fs.inotify.max_user_watches=1048576
     - path: /etc/modules-load.d/kubernetes.conf
       mode: 0644
+      overwrite: true
       contents:
         inline: |
           binfmt_misc
@@ -79,6 +133,7 @@ storage:
           dm_round_robin
     - path: /etc/multipath.conf
       mode: 0644
+      overwrite: true
       contents:
         inline: |
           defaults {
@@ -89,18 +144,21 @@ storage:
     # logind caps the shutdown inhibitor delay; keep it above the kubelet's total grace period (240s)
     - path: /etc/systemd/logind.conf.d/10-inhibit-delay.conf
       mode: 0644
+      overwrite: true
       contents:
         inline: |
           [Login]
           InhibitDelayMaxSec=270
     - path: /opt/bin/k3s
       mode: 0755
+      overwrite: true
       contents:
         source: {{ .k3s.URL }}
         verification:
           hash: sha256-{{ .k3s.SHA256 }}
     - path: /etc/rancher/k3s/config.yaml
       mode: 0600
+      overwrite: true
       contents:
         inline: |
           cluster-init: true
@@ -133,6 +191,7 @@ storage:
     # pods stop by priority: apps first, then cluster-critical, Rook and Cilium agents (node-critical) last
     - path: /etc/rancher/k3s/kubelet.conf.d/10-graceful-shutdown.conf
       mode: 0644
+      overwrite: true
       contents:
         inline: |
           apiVersion: kubelet.config.k8s.io/v1beta1
@@ -146,6 +205,13 @@ storage:
               shutdownGracePeriodSeconds: 60
 systemd:
   units:
+    # k3s runs its own containerd
+    - name: docker.socket
+      mask: true
+    - name: docker.service
+      mask: true
+    - name: containerd.service
+      mask: true
     - name: sshd.socket
       dropins:
         - name: 10-listen.conf

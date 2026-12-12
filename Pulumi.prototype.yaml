@@ -28,6 +28,9 @@ config:
       network:
         ipv4: 10.100.50.2
         mac: "bc:24:11:00:00:01"
+      storage:
+        disk: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0
+        rootSizeGiB: 12
     cluster:
       network:
         podSubnets:
