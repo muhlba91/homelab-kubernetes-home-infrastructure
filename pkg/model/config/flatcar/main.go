@@ -5,14 +5,26 @@ const (
 	defaultRootSizeGiB = 64
 	// mibPerGiB converts GiB to MiB.
 	mibPerGiB = 1024
+	// defaultChannel is the release channel if none is configured.
+	defaultChannel = "stable"
 )
 
 // Config defines configuration data for the Flatcar node and its k3s cluster.
 type Config struct {
+	// Channel is the Flatcar release channel to install from and update in.
+	Channel string `yaml:"channel,omitempty"`
 	// Machine is the machine configuration for the Flatcar node.
 	Machine *MachineConfig `yaml:"machine,omitempty"`
 	// Cluster is the k3s cluster configuration.
 	Cluster *ClusterConfig `yaml:"cluster,omitempty"`
+}
+
+// ReleaseChannel returns the Flatcar release channel.
+func (c *Config) ReleaseChannel() string {
+	if c.Channel == "" {
+		return defaultChannel
+	}
+	return c.Channel
 }
 
 // MachineConfig defines configuration data for the Flatcar node.

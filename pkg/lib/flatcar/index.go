@@ -2,7 +2,9 @@ package flatcar
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"slices"
 
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/random"
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/tls"
@@ -26,6 +28,9 @@ const (
 	secretFileMode os.FileMode = 0o600
 )
 
+// channels are the Flatcar release channels that flatcar-install and update_engine accept.
+var channels = []string{"lts", "stable", "beta", "alpha"} //nolint:gochecknoglobals // Go has no constant slices
+
 // CreateCluster renders the node's Ignition config, waits for k3s, fetches the kubeconfig and installs Cilium.
 // ctx: Pulumi context.
 // gatesConfig: configuration for gates.
@@ -43,6 +48,12 @@ func CreateCluster(
 		errStorage := errors.New("flatcar.machine.storage.disk is required")
 		log.Error().Err(errStorage).Msg("[flatcar] failed to validate storage config")
 		return nil, errStorage
+	}
+
+	if !slices.Contains(channels, flatcarConfig.ReleaseChannel()) {
+		errChannel := fmt.Errorf("flatcar.channel must be one of %v", channels)
+		log.Error().Err(errChannel).Msg("[flatcar] failed to validate channel config")
+		return nil, errChannel
 	}
 
 	k3s, errK3s := readK3sRelease()
