@@ -1,0 +1,22 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: upgrades
+spec:
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./cluster-bootstrap/common/upgrades/manifests/
+  interval: 10m
+  retryInterval: 2m
+  timeout: 5m
+  wait: true
+  prune: true
+  force: false
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: upgrade-versions

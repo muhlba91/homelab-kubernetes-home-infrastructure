@@ -30,11 +30,13 @@ config:
   home_cluster-infrastructure-proxmox:secretStores:
     vault: true
     vaultMount: kubernetes-home-cluster
-  home_cluster-infrastructure-proxmox:talos:
+  home_cluster-infrastructure-proxmox:flatcar:
+    machine:
+      hostname: home-cluster-001
+      network:
+        ipv4: 10.0.50.1
+        mac: "e4:1d:98:8e:08:08"
     cluster:
-      installImageHash: bdf3fdcf33210292e338259ae2df5b3a32ca0933668393d5b7855c7d994a2a21
-      revision: rev2
-      vip: 10.0.70.1
       network:
         podSubnets:
           v4: 10.244.0.0/16
@@ -42,14 +44,6 @@ config:
         serviceSubnets:
           v4: 10.105.0.0/16
           v6: fc00:db8:105::/112
-    machine:
-      disk: /dev/nvme0n1
-      hostname: home-cluster-001
-      network:
-        ip:
-          v4: 10.0.50.1
-          v6: 2a01:aea0:dd3:25a:1000:1:1:1
-        mac: "e4:1d:98:8e:08:08"
   home_cluster-infrastructure-proxmox:gates:
     homeAssistant: true
     externalDns: true
@@ -57,7 +51,6 @@ config:
     cluster: true
     flux: true
     nvidia: true
-    coralTpu: false
   home_cluster-infrastructure-proxmox:cilium:
     podSubnets:
       v4: 10.101.0.0/16

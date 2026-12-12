@@ -28,11 +28,13 @@ config:
   home_cluster-infrastructure-proxmox:secretStores:
     vault: true
     vaultMount: kubernetes-hochschule-burgenland-cluster
-  home_cluster-infrastructure-proxmox:talos:
+  home_cluster-infrastructure-proxmox:flatcar:
+    machine:
+      hostname: hochschule-burgenland-cluster-001
+      network:
+        ipv4: 10.100.50.1
+        mac: "bc:24:11:fb:c4:df"
     cluster:
-      installImageHash: 1dcb7af7c311b0fbf96e3bb121f9998761f55b9d0ba946f0e1666376b4eea0ba
-      revision: rev1
-      vip: 10.100.70.1
       network:
         podSubnets:
           v4: 10.245.0.0/16
@@ -40,14 +42,6 @@ config:
         serviceSubnets:
           v4: 10.106.0.0/16
           v6: fc00:db8:106::/112
-    machine:
-      disk: /dev/sda
-      hostname: hochschule-burgenland-cluster-001
-      network:
-        ip:
-          v4: 10.100.50.1
-          v6: 2a01:4f8:121:14e2:100:1:1:1
-        mac: bc:24:11:fb:c4:df
   home_cluster-infrastructure-proxmox:gates:
     homeAssistant: false
     externalDns: true
@@ -55,7 +49,6 @@ config:
     cluster: true
     flux: true
     nvidia: false
-    coralTpu: false
   home_cluster-infrastructure-proxmox:cilium:
     podSubnets:
       v4: 10.102.0.0/16
