@@ -98,7 +98,7 @@ storage:
       overwrite: true
       contents:
         inline: |
-          GROUP=stable
+          GROUP={{ .flatcar.ReleaseChannel }}
           REBOOT_STRATEGY=off
 {{- if .gates.Nvidia }}
     - path: /etc/flatcar/enabled-sysext.conf

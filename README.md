@@ -20,7 +20,7 @@ To create the infrastructure and deploy the cluster, a [Pulumi Stack](https://ww
 
 The node runs [Flatcar Container Linux](https://www.flatcar.org) with [k3s](https://k3s.io). Pulumi renders the Butane template `assets/flatcar/butane.yml.j2` to Ignition and writes it to `outputs/<site>/ignition.json`, which is also uploaded to the assets bucket like the other output files. On a new site, run `pulumi up` (see [Deploying the Stack](#deploying-the-stack)): the Ignition is written first, then Pulumi waits up to 60 minutes for k3s on the node. Install the node from that Ignition (`outputs/<site>/ignition.json` or the assets bucket) meanwhile:
 
-- bare metal: boot the Flatcar live ISO and run `flatcar-install -d <disk> -i ignition.json`, with the disk from `flatcar.machine.storage.disk`
+- bare metal: boot the Flatcar live ISO and run `flatcar-install -d <disk> -C <channel> -i ignition.json`, with the disk from `flatcar.machine.storage.disk` and the channel from `flatcar.channel`
 - virtual machine: the Ignition is passed via `fw_cfg`
 
 Before reinstalling a node, wipe the install disk (never the Ceph disks) from the live system with `blkdiscard -f <disk>`, or `blkdiscard -z -f <disk>` if discard is not supported: `flatcar-install` leaves the rest of the disk, including the old `DATA` filesystem, and Ignition would reuse it.
@@ -61,7 +61,7 @@ pulumi stack output ssh --show-secrets --json | jq -r .hostPublicKey
 
 Flux is not installed by Pulumi: the CI pipeline runs `flux bootstrap github` for `cluster-bootstrap/<site>/` after `pulumi up`.
 
-The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current Stable release and updates itself (`update_engine`, reboots are disabled for now).
+The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current release of `flatcar.channel` (default: stable) and updates itself within that channel (`update_engine`, reboots are disabled for now). A change of `flatcar.channel` is applied with a reset (see below); a switch to a more stable channel takes effect once that channel's version is newer than the installed one, since `update_engine` does not downgrade.
 
 ### Changing the Node Configuration
 
@@ -231,6 +231,7 @@ Additionally, [Cilium](http://cilium.io) as the CNI is installed.
 
 ```yaml
 flatcar:
+  channel: the Flatcar release channel to install from and update in, one of lts, stable, beta, alpha (optional, default: stable)
   cluster:
     network:
       podSubnets:

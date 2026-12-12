@@ -31,6 +31,7 @@ config:
     vault: true
     vaultMount: kubernetes-home-cluster
   home_cluster-infrastructure-proxmox:flatcar:
+    channel: beta
     machine:
       hostname: home-cluster-001
       network:
