@@ -44,7 +44,7 @@ func CreateCluster(
 	networkConfig *network.Config,
 	ciliumConfig *cilModel.Config,
 ) (*clusterModel.Data, error) {
-	if errConfig := validateConfig(flatcarConfig, networkConfig); errConfig != nil {
+	if errConfig := validateConfig(flatcarConfig, networkConfig, ciliumConfig); errConfig != nil {
 		log.Error().Err(errConfig).Msg("[flatcar] failed to validate config")
 		return nil, errConfig
 	}
@@ -131,27 +131,37 @@ func CreateCluster(
 // validateConfig checks that the configuration has every value the Ignition template uses.
 // flatcarConfig: configuration for flatcar.
 // networkConfig: configuration for network.
-func validateConfig(flatcarConfig *flatcarModel.Config, networkConfig *network.Config) error {
+// ciliumConfig: configuration for cilium.
+func validateConfig(
+	flatcarConfig *flatcarModel.Config,
+	networkConfig *network.Config,
+	ciliumConfig *cilModel.Config,
+) error {
 	if !slices.Contains(channels, flatcarConfig.ReleaseChannel()) {
 		return fmt.Errorf("flatcar.channel must be one of %v", channels)
 	}
 
 	machine := flatcarConfig.Machine
-	if machine == nil || machine.Storage == nil || machine.Storage.Disk == "" {
-		return errors.New("flatcar.machine.storage.disk is required")
+	if machine == nil || machine.Hostname == "" || machine.Storage == nil || machine.Storage.Disk == "" {
+		return errors.New("flatcar.machine.hostname and storage.disk are required")
 	}
 	// the cluster is dual-stack, and k3s needs a node IP of each family
-	if machine.Network == nil || machine.Network.IPv4 == "" || machine.Network.IPv6 == "" {
-		return errors.New("flatcar.machine.network.ipv4 and ipv6 are required")
+	if machine.Network == nil || machine.Network.MAC == "" || machine.Network.IPv4 == "" ||
+		machine.Network.IPv6 == "" {
+		return errors.New("flatcar.machine.network.mac, ipv4 and ipv6 are required")
 	}
-	if networkConfig.IPv4 == nil || networkConfig.IPv6 == nil {
-		return errors.New("network.ipv4 and network.ipv6 are required")
+	ipv4, ipv6 := networkConfig.IPv4, networkConfig.IPv6
+	if ipv4 == nil || ipv4.CIDRMask == 0 || ipv4.Gateway == "" || ipv6 == nil || ipv6.CIDRMask == 0 {
+		return errors.New("network.ipv4.cidrMask, ipv4.gateway and ipv6.cidrMask are required")
 	}
 
 	cluster := flatcarConfig.Cluster
 	if cluster == nil || cluster.Network == nil || !dualStack(cluster.Network.PodSubnets) ||
 		!dualStack(cluster.Network.ServiceSubnets) {
 		return errors.New("flatcar.cluster.network.podSubnets and serviceSubnets need v4 and v6")
+	}
+	if ciliumConfig.PodSubnets == nil || ciliumConfig.PodSubnets.V4 == "" || ciliumConfig.PodSubnets.V6 == "" {
+		return errors.New("cilium.podSubnets needs v4 and v6")
 	}
 
 	return nil
