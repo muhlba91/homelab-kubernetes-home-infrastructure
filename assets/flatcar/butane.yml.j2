@@ -29,9 +29,7 @@ storage:
     - device: /dev/disk/by-partlabel/DATA
       format: ext4
       label: DATA
-      path: /var
       wipe_filesystem: false
-      with_mount_unit: true
   files:
     - path: /etc/hostname
       mode: 0644
@@ -205,6 +203,22 @@ storage:
               shutdownGracePeriodSeconds: 60
 systemd:
   units:
+    # mounted after switch-root, not by Ignition: Flatcar's initrd keeps the symlink that makes /etc writable in ROOT's /var
+    - name: var.mount
+      enabled: true
+      contents: |
+        [Unit]
+        Description=DATA partition
+        Requires=systemd-fsck@dev-disk-by\x2dpartlabel-DATA.service
+        After=systemd-fsck@dev-disk-by\x2dpartlabel-DATA.service
+
+        [Mount]
+        What=/dev/disk/by-partlabel/DATA
+        Where=/var
+        Type=ext4
+
+        [Install]
+        RequiredBy=local-fs.target
     # k3s runs its own containerd
     - name: docker.socket
       mask: true
