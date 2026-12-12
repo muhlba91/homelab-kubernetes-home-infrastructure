@@ -46,9 +46,7 @@ storage:
 
           [Network]
           Address={{ .flatcar.Machine.Network.IPv4 }}/{{ .network.IPv4.CIDRMask }}
-{{- if and .flatcar.Machine.Network.IPv6 .network.IPv6 }}
           Address={{ .flatcar.Machine.Network.IPv6 }}/{{ .network.IPv6.CIDRMask }}
-{{- end }}
           Gateway={{ .network.IPv4.Gateway }}
           Domains={{ .network.Domain }}
           IPv6AcceptRA=yes
@@ -168,7 +166,7 @@ storage:
           cluster-init: true
           token: {{ .k3s.Token }}
           # a dual-stack cluster needs both node IPs; everything else stays on IPv4
-          node-ip: {{ .flatcar.Machine.Network.IPv4 }}{{ if and .flatcar.Machine.Network.IPv6 .network.IPv6 }},{{ .flatcar.Machine.Network.IPv6 }}{{ end }}
+          node-ip: {{ .flatcar.Machine.Network.IPv4 }},{{ .flatcar.Machine.Network.IPv6 }}
           advertise-address: {{ .flatcar.Machine.Network.IPv4 }}
           tls-san:
             - {{ .flatcar.Machine.Network.IPv4 }}

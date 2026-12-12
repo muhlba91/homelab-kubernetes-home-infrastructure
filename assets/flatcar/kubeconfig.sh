@@ -2,7 +2,7 @@
 # waits until the k3s API server is ready and prints the admin kubeconfig
 # pulumi runs it on the node over SSH; to debug: ssh core@<node IPv4> sh -s < assets/flatcar/kubeconfig.sh
 
-set -e
+set -eu
 
 until sudo /opt/bin/k3s kubectl get --raw=/readyz >/dev/null 2>&1; do
   echo "waiting for the k3s API server..." >&2

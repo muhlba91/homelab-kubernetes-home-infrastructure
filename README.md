@@ -61,7 +61,7 @@ pulumi stack output ssh --show-secrets --json | jq -r .hostPublicKey
 
 Flux is not installed by Pulumi: the CI pipeline runs `flux bootstrap github` for `cluster-bootstrap/<site>/` after `pulumi up`.
 
-The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current release of `flatcar.channel` (default: stable) and updates itself within that channel (`update_engine`, reboots are disabled for now). A change of `flatcar.channel` is applied with a reset (see below); a switch to a more stable channel takes effect once that channel's version is newer than the installed one, since `update_engine` does not downgrade.
+The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current release of `flatcar.channel` (default: stable) and updates itself within that channel (`update_engine` with `REBOOT_STRATEGY=off`: it installs an update without rebooting, and the next reboot activates it). A change of `flatcar.channel` is applied with a reset (see below); a switch to a more stable channel takes effect once that channel's version is newer than the installed one, since `update_engine` does not downgrade.
 
 ### Changing the Node Configuration
 
@@ -78,7 +78,7 @@ sudo flatcar-reset --keep-machine-id --keep-paths /etc/rancher/node
 sudo systemctl reboot
 ```
 
-With `flatcar.autoReset` enabled, `pulumi up` does this itself whenever the Ignition changes: it stores the new Ignition on the node, clears the upgrade labels and resets the node if the configuration differs from `/etc/flatcar/config-hash`. That hash leaves out the k3s release, so a new k3s version never resets the node; the system-upgrade-controller applies it. A reset wipes `ROOT` and reboots the node, and `k3s-kubeconfig` waits until k3s is back; a node installed without that file is reset on the first `pulumi up` with the flag.
+With `flatcar.autoReset` enabled, `pulumi up` does this itself whenever the Ignition changes: it stores the new Ignition on the node, clears the upgrade labels and resets the node if the configuration differs from `/etc/flatcar/config-hash`. That hash leaves out the k3s release, so a new k3s version never resets the node; the system-upgrade-controller applies it. Any other change to the rendered Ignition resets it, including an update of the Butane library or a new key in `assets/ssh/`. A reset wipes `ROOT` and reboots the node, and `k3s-kubeconfig` waits until k3s is back; a node installed without that file is reset on the first `pulumi up` with the flag.
 
 ### Recreating the Virtual Machine
 
@@ -249,7 +249,7 @@ flatcar:
     hostname: the hostname to set
     network:
       ipv4: the static IPv4 address to set; the API server, etcd and SSH use it
-      ipv6: the static IPv6 address to set, only the second k3s node IP of the dual-stack cluster (optional)
+      ipv6: the static IPv6 address to set, only the second k3s node IP of the dual-stack cluster
       mac: the MAC address of the network interface
     storage:
       disk: the install disk as a stable /dev/disk/by-id path, also passed to flatcar-install; Ignition partitions it again on every reset
