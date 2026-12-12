@@ -65,19 +65,20 @@ The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrad
 
 ### Changing the Node Configuration
 
-Configuration changes are applied by running Ignition again on a reset node. A reset deletes everything on the `ROOT` partition except the kept paths; the `DATA` partition (`/var`) is not touched and Ignition reuses it. Always use an Ignition rendered from the current state of the repository: it installs the pinned k3s version, and an older Ignition would downgrade k3s.
+Configuration changes are applied by running Ignition again on a reset node. A reset deletes everything on the `ROOT` partition except the kept paths; the `DATA` partition (`/var`) is not touched and Ignition reuses it. Use an Ignition rendered from the current state of the repository: it installs the pinned k3s version. Removing the node's `plan.upgrade.cattle.io/*` labels before the reset makes the system-upgrade-controller apply its plans again afterwards, which corrects an older k3s version.
 
 ```bash
 # render the Ignition (this also deploys the stack), then copy outputs/<site>/ignition.json to the node
 pulumi up
 
-# on the node: replace the Ignition, reset and reboot
+# on the node: replace the Ignition, clear the upgrade label of the only plan, reset and reboot
 sudo cp ignition.json /oem/config.ign
+sudo /opt/bin/k3s kubectl label node "$(hostname)" plan.upgrade.cattle.io/k3s-server-
 sudo flatcar-reset --keep-machine-id --keep-paths /etc/rancher/node
 sudo systemctl reboot
 ```
 
-With `flatcar.autoReset` enabled, `pulumi up` does this itself whenever the Ignition changes: it stores the new Ignition on the node and resets the node if the configuration differs from `/etc/flatcar/config-hash`. That hash leaves out the k3s release, so a new k3s version never resets the node; the system-upgrade-controller applies it. A reset wipes `ROOT` and reboots the node, and `k3s-kubeconfig` waits until k3s is back; a node installed without that file is reset on the first `pulumi up` with the flag.
+With `flatcar.autoReset` enabled, `pulumi up` does this itself whenever the Ignition changes: it stores the new Ignition on the node, clears the upgrade labels and resets the node if the configuration differs from `/etc/flatcar/config-hash`. That hash leaves out the k3s release, so a new k3s version never resets the node; the system-upgrade-controller applies it. A reset wipes `ROOT` and reboots the node, and `k3s-kubeconfig` waits until k3s is back; a node installed without that file is reset on the first `pulumi up` with the flag.
 
 ### Recreating the Virtual Machine
 
