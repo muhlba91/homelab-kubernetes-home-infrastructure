@@ -243,6 +243,7 @@ flatcar:
       serviceSubnets:
         v4: the IPv4 service subnet
         v6: the IPv6 service subnet
+    terminatedPodGCThreshold: the number of finished pods kept before the oldest are deleted (optional, default: 100)
   machine:
     hostname: the hostname to set
     network:
