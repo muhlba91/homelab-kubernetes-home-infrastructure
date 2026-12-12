@@ -33,6 +33,7 @@ config:
       hostname: hochschule-burgenland-cluster-001
       network:
         ipv4: 10.100.50.1
+        ipv6: 2a01:4f8:121:14e2:100:1:1:1
         mac: "bc:24:11:fb:c4:df"
       storage:
         disk: /dev/sda

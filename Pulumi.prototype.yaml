@@ -16,7 +16,9 @@ config:
       enabled: true
       gateway: 10.100.0.1
     ipv6:
+      cidrMask: 80
       enabled: true
+      gateway: 2a01:4f8:121:14e2:100::1
     nameservers:
       - 10.100.0.1
       - 1.1.1.1
@@ -27,6 +29,7 @@ config:
       hostname: prototype-cluster-001
       network:
         ipv4: 10.100.50.2
+        ipv6: 2a01:4f8:121:14e2:100:1:1:2
         mac: "bc:24:11:00:00:01"
       storage:
         disk: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0

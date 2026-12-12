@@ -218,7 +218,7 @@ network:
     enabled: enables IPv4 networking
     gateway: the IPv4 gateway
   ipv6:
-    cidrMask: the CIDR mask of the internal network
+    cidrMask: the CIDR mask of the internal network, also the prefix length of the node IPv6
     enabled: enables IPv6 networking
     gateway: the IPv6 gateway
   nameservers: a list of all nameservers to set (IPv4, IPv6)
@@ -242,7 +242,8 @@ flatcar:
   machine:
     hostname: the hostname to set
     network:
-      ipv4: the static IPv4 address to set (IPv6 comes from router advertisements)
+      ipv4: the static IPv4 address to set; the API server, etcd and SSH use it
+      ipv6: the static IPv6 address to set, only the second k3s node IP of the dual-stack cluster (optional)
       mac: the MAC address of the network interface
     storage:
       disk: the install disk as a stable /dev/disk/by-id path, also passed to flatcar-install; Ignition partitions it again on every reset

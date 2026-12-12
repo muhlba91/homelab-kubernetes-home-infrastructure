@@ -35,6 +35,7 @@ config:
       hostname: home-cluster-001
       network:
         ipv4: 10.0.50.1
+        ipv6: 2a01:aea0:dd3:25a:1000:1:1:1
         mac: "e4:1d:98:8e:08:08"
       storage:
         disk: /dev/disk/by-id/nvme-WD_BLACK_SN850X_2000GB_24129H4A3G03
