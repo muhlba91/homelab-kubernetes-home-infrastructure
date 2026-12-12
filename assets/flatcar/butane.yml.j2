@@ -130,12 +130,9 @@ storage:
         inline: |
           binfmt_misc
           btrfs
-          thunderbolt
-          thunderbolt_net
           usbserial
           vfio_pci
           vfio_iommu_type1
-          uio_pci_generic
           dm_multipath
           dm_round_robin
     - path: /etc/multipath.conf
@@ -307,6 +304,11 @@ systemd:
     - name: docker.service
       mask: true
     - name: containerd.service
+      mask: true
+    # Google Cloud only; fails everywhere else
+    - name: google-oslogin-cache.timer
+      mask: true
+    - name: google-oslogin-cache.service
       mask: true
     - name: sshd.socket
       dropins:
