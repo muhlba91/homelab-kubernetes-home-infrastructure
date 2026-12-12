@@ -10,18 +10,19 @@ import (
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/certmanager"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/config"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/externaldns"
+	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/flatcar"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/flux"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/google/serviceaccount"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/homeassistant"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/kubernetes"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/passwords"
-	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/talos"
+	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/cluster"
 )
 
 func main() {
 	pulumi.Run(func(ctx *pulumi.Context) error {
 		// configuration
-		gatesConfig, googleConfig, scalewayConfig, talosConfig, ciliumConfig, clusterIntegrationConfig, networkConfig, secretStoresConfig, bucketsConfig, passwordsConfig, err := config.LoadConfig(
+		gatesConfig, googleConfig, scalewayConfig, flatcarConfig, ciliumConfig, clusterIntegrationConfig, networkConfig, secretStoresConfig, bucketsConfig, passwordsConfig, err := config.LoadConfig(
 			ctx,
 		)
 		if err != nil {
@@ -39,8 +40,14 @@ func main() {
 		externaldns.CreateResources(ctx, gatesConfig, googleConfig, secretStoresConfig)
 		certmanager.CreateResources(ctx, gatesConfig, googleConfig, secretStoresConfig)
 
-		// talos cluster
-		clusterData := talos.CreateCluster(ctx, gatesConfig, talosConfig, networkConfig, ciliumConfig)
+		// flatcar cluster
+		var clusterData *cluster.Data
+		if gatesConfig.Cluster {
+			clusterData, err = flatcar.CreateCluster(ctx, gatesConfig, flatcarConfig, networkConfig, ciliumConfig)
+			if err != nil {
+				return err
+			}
+		}
 		provider, err := kubernetes.RetrieveProvider(ctx, clusterData, clusterIntegrationConfig)
 		if err != nil {
 			return err

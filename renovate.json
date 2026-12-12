@@ -9,18 +9,14 @@
     ],
     "packageRules": [
         {
+            "description": "k3s minor and major updates need a manual merge",
             "matchPackageNames": [
-                "siderolabs/*",
-                "talosctl"
+                "k3s-io/k3s"
             ],
-            "groupName": "talos",
-            "automerge": false
-        },
-        {
-            "matchPackageNames": [
-                "siderolabs/kubelet"
+            "matchUpdateTypes": [
+                "major",
+                "minor"
             ],
-            "groupName": "kubelet",
             "automerge": false
         }
     ],
@@ -33,13 +29,26 @@
     ],
     "customManagers": [
         {
+            "description": "k3s version for all sites",
             "customType": "regex",
             "managerFilePatterns": [
-                "/(^|/)controlplane\\.yml\\.j2$/"
+                "/(^|/)cluster-bootstrap/common/upgrades/versions\\.env$/"
             ],
             "matchStrings": [
-                "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>.+)\\s+image:.+:(?<currentValue>.+)"
-            ]
+                "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>\\S+)\\s+[A-Z0-9_]+=(?<currentValue>\\S+)"
+            ],
+            "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
+        },
+        {
+            "description": "system-upgrade-controller release manifests",
+            "customType": "regex",
+            "managerFilePatterns": [
+                "/(^|/)cluster-bootstrap/common/upgrades/manifests/kustomization\\.yaml$/"
+            ],
+            "matchStrings": [
+                "https://github\\.com/(?<packageName>rancher/system-upgrade-controller)/releases/download/(?<currentValue>v[^/]+)/"
+            ],
+            "datasourceTemplate": "github-releases"
         }
     ]
 }

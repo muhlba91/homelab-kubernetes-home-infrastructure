@@ -10,48 +10,32 @@ This repository contains the infrastructure as code (IaC) for the `home-cluster`
 
 ## Requirements
 
-- [mise](https://mise.jdx.dev), which provides Go, Pulumi, talosctl, helm, flux and golangci-lint (see [Development](#development))
+- [mise](https://mise.jdx.dev), which provides Go, Pulumi, helm, flux and golangci-lint (see [Development](#development))
 
 ## Creating the Infrastructure
 
 To create the infrastructure and deploy the cluster, a [Pulumi Stack](https://www.pulumi.com/docs/concepts/stack/) with the correct configuration needs to exist.
 
-### Creating the Virtual Machine
+### Installing the Node
 
-The Talos node of the stack `hochschule-burgenland` (`hochschule-burgenland-cluster-001`) is a libvirt VM on the bare-metal NixOS router and hypervisor host of the site `hetzner-fra-router-001`. It is defined by `libvirt/hochschule-burgenland-cluster-001.yml`:
-
-- 8 vCPUs, 38 GiB memory, MAC address `bc:24:11:fb:c4:df`
-- three 128 GiB disks as zvols in the pool `guests`: `sda` is the Talos OS disk, `sdb` and `sdc` are the Ceph OSDs (Rook `deviceFilter` `^sd[bc]`)
-- the Talos metal ISO of the stack's `installImageHash`, in the Talos version of the installer tag in `assets/talos/controlplane.yml.j2`, as installer image
-
-Create the VM from a checkout of [homelab-router-infrastructure](https://github.com/muhlba91/homelab-router-infrastructure), in its `nix/` folder, with the site data set up as for `./router deploy`. The command creates missing disks, uploads the ISO, defines the VM, enables autostart and starts it. It is idempotent and deletes nothing. The tool is documented in `docs/libvirt.md` of that repository.
+The node runs [Flatcar Container Linux](https://www.flatcar.org) with [k3s](https://k3s.io). Pulumi renders the Butane template `assets/flatcar/butane.yml.j2` to Ignition and writes it to `outputs/<site>/ignition.json`, which is also uploaded to the assets bucket like the other output files. The install needs the Ignition first, so create only the resources it depends on:
 
 ```bash
-# create or update the VM from the spec
-./router libvirt-deploy hetzner-fra-router-001 <path to libvirt/hochschule-burgenland-cluster-001.yml>
+# list the resource URNs
+pulumi stack --show-urns
 
-# print the domain XML without changing anything
-./router libvirt-render <path to libvirt/hochschule-burgenland-cluster-001.yml>
+# create the SSH key, the k3s token and the Ignition
+pulumi up --target <URN of ed25519-key-flatcar-core> --target <URN of k3s-token> --target <URN of the ignition.json object>
 ```
 
-The ISO boots Talos into maintenance mode.
+The node is installed from that Ignition:
 
-### Deploying the Stack
+- bare metal: boot the Flatcar live ISO and run `flatcar-install -d <disk> -i ignition.json` (the stack `vie` installs to `/dev/nvme0n1`)
+- virtual machine: the Ignition is passed via `fw_cfg`
 
-With the VM running, the stack can be deployed via:
+Extra SSH public keys for the `core` user can be added to `assets/ssh/`, one key per `*.pub` file.
 
-```bash
-pulumi up
-```
-
-The program applies the machine config (`talosctl apply-config`), bootstraps the cluster and installs Cilium and Flux.
-
-After the install, eject the ISO and remove `iso` from the spec (run the `./router` commands from `nix/` of the homelab-router-infrastructure checkout):
-
-```bash
-# eject the installer ISO from the running VM and its definition
-./router virsh hetzner-fra-router-001 change-media hochschule-burgenland-cluster-001 sdz --eject --live --config
-```
+The node of the stack `hochschule-burgenland` (`hochschule-burgenland-cluster-001`) is a libvirt VM on the bare-metal NixOS router and hypervisor host of the site `hetzner-fra-router-001`. `libvirt/hochschule-burgenland-cluster-001.yml` still describes the previous Talos VM; passing the Ignition needs `fw_cfg` support in the router tool.
 
 The console is a VNC display on `127.0.0.1` of the host only. Query its display number and tunnel the port over SSH to the host:
 
@@ -65,16 +49,34 @@ The console is a VNC display on `127.0.0.1` of the host only. Query its display 
 ssh -N -L 5900:127.0.0.1:<5900 + display number> deploy@<management address of hetzner-fra-router-001>
 ```
 
+### Deploying the Stack
+
+The stack can be deployed via:
+
+```bash
+pulumi up
+```
+
+The program waits for k3s on the node over SSH (as `core`, with a key generated per stack), writes `outputs/<site>/admin.conf` and installs Cilium. The SSH private key and the k3s token are secret stack outputs, not stored in Vault:
+
+```bash
+pulumi stack output --show-secrets sshPrivateKey
+```
+
+Flux is not installed by Pulumi: the CI pipeline runs `flux bootstrap github` for `cluster-bootstrap/<site>/` after `pulumi up`.
+
+The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current Stable release and updates itself (`update_engine`, reboots are disabled for now).
+
 ### Recreating the Virtual Machine
 
-If the VM is recreated with new disks for the same stack, create it again as above. `talosctl-apply` and `helm-cilium` are create-only Pulumi commands, so they need to be replaced:
+If the VM is recreated with new disks for the same stack, install it again from the Ignition. `k3s-kubeconfig` and `helm-cilium` are create-only Pulumi commands, so they need to be replaced (`k3s-kubeconfig` also re-runs when the Ignition changes):
 
 ```bash
 # list the resource URNs
 pulumi stack --show-urns
 
 # replace the create-only commands
-pulumi up --replace <URN of talosctl-apply> --replace <URN of helm-cilium>
+pulumi up --replace <URN of k3s-kubeconfig> --replace <URN of helm-cilium>
 
 # sync the state, then apply the rest
 pulumi refresh
@@ -212,17 +214,14 @@ network:
   nameservers: a list of all nameservers to set (IPv4, IPv6)
 ```
 
-### Talos
+### Flatcar
 
-[talos](http://talos.dev) is used as the Kubernetes distribution.
+[Flatcar Container Linux](https://www.flatcar.org) with [k3s](https://k3s.io) is used as the Kubernetes distribution.
 Additionally, [Cilium](http://cilium.io) as the CNI is installed.
 
 ```yaml
-talos:
+flatcar:
   cluster:
-    installImageHash: the install image hash to use for deployment and updates
-    vip: the virtual IP address to expose for the control plane
-    revision: the current revision of the cluster (necessary if a full restore needs to happen)
     network:
       podSubnets:
         v4: the IPv4 pod subnet
@@ -231,13 +230,10 @@ talos:
         v4: the IPv4 service subnet
         v6: the IPv6 service subnet
   machine:
-    disk: the disk to install to
     hostname: the hostname to set
     network:
-      ip:
-        v4: the IPv4 address to set
-        v6: the IPv6 address to set
-      mac: the network link's MAC address to set the IPs for
+      ipv4: the static IPv4 address to set (IPv6 comes from router advertisements)
+      mac: the MAC address of the network interface
 ```
 
 ### Cluster Integration
@@ -251,7 +247,7 @@ clusterIntegration:
 
 ## Development
 
-Tool versions (Go, golangci-lint, Pulumi, talosctl, helm, flux) are managed with [mise](https://mise.jdx.dev): run `mise trust` and `mise install` once, then use the usual commands (`make ...`, `go test ./...`).
+Tool versions (Go, golangci-lint, Pulumi, helm, flux) are managed with [mise](https://mise.jdx.dev): run `mise trust` and `mise install` once, then use the usual commands (`make ...`, `go test ./...`).
 
 ---
 

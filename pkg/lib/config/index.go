@@ -10,13 +10,13 @@ import (
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/bucket"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/cilium"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/clusterintegration"
+	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/flatcar"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/gates"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/google"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/network"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/password"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/scaleway"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/secretstores"
-	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/talos"
 )
 
 //nolint:gochecknoglobals // global configuration is acceptable here
@@ -45,7 +45,7 @@ func LoadConfig(
 	*gates.Config,
 	*google.Config,
 	*scaleway.Config,
-	*talos.Config,
+	*flatcar.Config,
 	*cilium.Config,
 	*clusterintegration.Config,
 	*network.Config,
@@ -71,8 +71,8 @@ func LoadConfig(
 	var scalewayConfig scaleway.Config
 	cfg.RequireObject("scaleway", &scalewayConfig)
 
-	var talosConfig talos.Config
-	cfg.RequireObject("talos", &talosConfig)
+	var flatcarConfig flatcar.Config
+	cfg.RequireObject("flatcar", &flatcarConfig)
 
 	var ciliumConfig cilium.Config
 	cfg.RequireObject("cilium", &ciliumConfig)
@@ -104,7 +104,7 @@ func LoadConfig(
 	return &gatesConfig,
 		&googleConfig,
 		&scalewayConfig,
-		&talosConfig,
+		&flatcarConfig,
 		&ciliumConfig,
 		&clusterIntegrationConfig,
 		&networkConfig,

@@ -1,0 +1,182 @@
+---
+variant: flatcar
+version: 1.1.0
+passwd:
+  users:
+    - name: core
+      ssh_authorized_keys:
+{{- range .sshKeys }}
+        - {{ . }}
+{{- end }}
+kernel_arguments:
+  should_exist:
+    - intel_iommu=on
+    - iommu=pt
+storage:
+  files:
+    - path: /etc/hostname
+      mode: 0644
+      contents:
+        inline: {{ .flatcar.Machine.Hostname }}
+    - path: /etc/systemd/network/00-wan0.network
+      mode: 0644
+      contents:
+        inline: |
+          [Match]
+          MACAddress={{ .flatcar.Machine.Network.MAC }}
+
+          [Network]
+          Address={{ .flatcar.Machine.Network.IPv4 }}/{{ .network.IPv4.CIDRMask }}
+          Gateway={{ .network.IPv4.Gateway }}
+          Domains={{ .network.Domain }}
+          IPv6AcceptRA=yes
+{{- range .network.Nameservers }}
+          DNS={{ . }}
+{{- end }}
+    - path: /etc/ssh/sshd_config.d/10-access.conf
+      mode: 0600
+      contents:
+        inline: |
+          AllowUsers core
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+    - path: /etc/flatcar/update.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          GROUP=stable
+          REBOOT_STRATEGY=off
+{{- if .gates.Nvidia }}
+    - path: /etc/flatcar/enabled-sysext.conf
+      mode: 0644
+      contents:
+        inline: |
+          nvidia-drivers-570-open
+{{- end }}
+    - path: /etc/sysctl.d/90-kubernetes.conf
+      mode: 0644
+      contents:
+        inline: |
+          net.core.bpf_jit_harden=1
+          vm.max_map_count=131060
+          fs.inotify.max_user_instances=8192
+          fs.inotify.max_user_watches=1048576
+    - path: /etc/modules-load.d/kubernetes.conf
+      mode: 0644
+      contents:
+        inline: |
+          binfmt_misc
+          btrfs
+          thunderbolt
+          thunderbolt_net
+          usbserial
+          vfio_pci
+          vfio_iommu_type1
+          uio_pci_generic
+          dm_multipath
+          dm_round_robin
+    - path: /etc/multipath.conf
+      mode: 0644
+      contents:
+        inline: |
+          defaults {
+              user_friendly_names yes
+              find_multipaths yes
+              path_selector "round-robin 0"
+          }
+    # logind caps the shutdown inhibitor delay; keep it above the kubelet's total grace period (240s)
+    - path: /etc/systemd/logind.conf.d/10-inhibit-delay.conf
+      mode: 0644
+      contents:
+        inline: |
+          [Login]
+          InhibitDelayMaxSec=270
+    - path: /opt/bin/k3s
+      mode: 0755
+      contents:
+        source: {{ .k3s.URL }}
+        verification:
+          hash: sha256-{{ .k3s.SHA256 }}
+    - path: /etc/rancher/k3s/config.yaml
+      mode: 0600
+      contents:
+        inline: |
+          cluster-init: true
+          token: {{ .k3s.Token }}
+          node-ip: {{ .flatcar.Machine.Network.IPv4 }}
+          advertise-address: {{ .flatcar.Machine.Network.IPv4 }}
+          tls-san:
+            - {{ .flatcar.Machine.Network.IPv4 }}
+          cluster-cidr: {{ .flatcar.Cluster.Network.PodSubnets.V4 }},{{ .flatcar.Cluster.Network.PodSubnets.V6 }}
+          service-cidr: {{ .flatcar.Cluster.Network.ServiceSubnets.V4 }},{{ .flatcar.Cluster.Network.ServiceSubnets.V6 }}
+          flannel-backend: none
+          disable-network-policy: true
+          disable-kube-proxy: true
+          disable:
+            - traefik
+            - servicelb
+            - local-storage
+            - metrics-server
+          secrets-encryption: true
+          etcd-expose-metrics: true
+          kube-controller-manager-arg:
+            - bind-address=0.0.0.0
+          kube-scheduler-arg:
+            - bind-address=0.0.0.0
+          kubelet-arg:
+            - config-dir=/etc/rancher/k3s/kubelet.conf.d
+            - max-pods=250
+            - rotate-server-certificates=true
+            - seccomp-default=true
+    # pods stop by priority: apps first, then cluster-critical, Rook and Cilium agents (node-critical) last
+    - path: /etc/rancher/k3s/kubelet.conf.d/10-graceful-shutdown.conf
+      mode: 0644
+      contents:
+        inline: |
+          apiVersion: kubelet.config.k8s.io/v1beta1
+          kind: KubeletConfiguration
+          shutdownGracePeriodByPodPriority:
+            - priority: 0
+              shutdownGracePeriodSeconds: 120
+            - priority: 2000000000
+              shutdownGracePeriodSeconds: 60
+            - priority: 2000001000
+              shutdownGracePeriodSeconds: 60
+systemd:
+  units:
+    - name: sshd.socket
+      dropins:
+        - name: 10-listen.conf
+          contents: |
+            [Socket]
+            ListenStream=
+            ListenStream={{ .flatcar.Machine.Network.IPv4 }}:22
+            FreeBind=true
+    - name: k3s.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=k3s
+        Documentation=https://k3s.io
+        Wants=network-online.target
+        After=network-online.target
+
+        [Service]
+        Type=notify
+        ExecStartPre=-/sbin/modprobe br_netfilter
+        ExecStartPre=-/sbin/modprobe overlay
+        ExecStart=/opt/bin/k3s server
+        KillMode=process
+        Delegate=yes
+        LimitNOFILE=1048576
+        LimitNPROC=infinity
+        LimitCORE=infinity
+        TasksMax=infinity
+        TimeoutStartSec=0
+        Restart=always
+        RestartSec=5s
+
+        [Install]
+        WantedBy=multi-user.target

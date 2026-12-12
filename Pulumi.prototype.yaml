@@ -1,0 +1,49 @@
+secretsprovider: gcpkms://projects/tuxnet-385112/locations/europe/keyRings/infrastructure-encryption/cryptoKeys/infrastructure-encryption
+encryptedkey: CiQA9PdEcNmoGdfmRcDu01n4SKw+VRnkXJbGrS2WKrS5TbV6cM0SSQA2N6cCohu0PPz0POUPu4V0A54AgjcM3f7W94NHTfZp3HqHEm3GQINFqP2o3esCKdF9/U1zGa2XABI5mstL976NrssqGa5BBWY=
+config:
+  home_cluster-infrastructure-proxmox:backupBucketId: infrastructure-backups-5274ba70-fde0-47de-8e9a-f1bc64c11157
+  home_cluster-infrastructure-proxmox:bucketId: infrastructure-assets-5274ba70-fde0-47de-8e9a-f1bc64c11157
+  home_cluster-infrastructure-proxmox:google:
+    project: tuxnet-385112
+  home_cluster-infrastructure-proxmox:scaleway:
+    project: b47e1b1d-8201-4e51-9ce0-9d39678751a6
+    dnsProject: bc87ca3f-e096-46cc-b849-fef5cb361511
+    organizationId: 2535e3b0-5c19-476b-8c0b-8a2a5bfac7c3
+  home_cluster-infrastructure-proxmox:network:
+    domain: fra.hetzner.internal.muehlbachler.io
+    ipv4:
+      cidrMask: 16
+      enabled: true
+      gateway: 10.100.0.1
+    ipv6:
+      enabled: true
+    nameservers:
+      - 10.100.0.1
+      - 1.1.1.1
+  home_cluster-infrastructure-proxmox:secretStores:
+    vault: false
+  home_cluster-infrastructure-proxmox:flatcar:
+    machine:
+      hostname: prototype-cluster-001
+      network:
+        ipv4: 10.100.50.2
+        mac: "bc:24:11:00:00:01"
+    cluster:
+      network:
+        podSubnets:
+          v4: 10.246.0.0/16
+          v6: fc00:db8:30::/56
+        serviceSubnets:
+          v4: 10.107.0.0/16
+          v6: fc00:db8:107::/112
+  home_cluster-infrastructure-proxmox:gates:
+    homeAssistant: false
+    externalDns: false
+    certManager: false
+    cluster: true
+    flux: false
+    nvidia: false
+  home_cluster-infrastructure-proxmox:cilium:
+    podSubnets:
+      v4: 10.103.0.0/16
+      v6: fc00:db8:103::/112

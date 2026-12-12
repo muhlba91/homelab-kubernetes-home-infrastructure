@@ -5,3 +5,4 @@ namespace: flux-system
 resources:
   - ./flux-system/
   - ./app-of-apps/
+  - ../common/upgrades/
