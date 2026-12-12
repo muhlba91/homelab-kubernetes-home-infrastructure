@@ -1,1 +1,2 @@
+# the encryptedkey of the stack, encrypted with the Pulumi secrets provider
 Pulumi.prototype.yaml:generic-api-key:2

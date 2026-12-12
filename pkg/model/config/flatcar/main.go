@@ -72,7 +72,7 @@ type MachineNetworkConfig struct {
 type ClusterConfig struct {
 	// Network is the network configuration for the cluster.
 	Network *ClusterNetworkConfig `yaml:"network,omitempty"`
-	// TerminatedPodGCThreshold is the number of finished pods kept before the oldest are deleted; defaults to 100.
+	// TerminatedPodGCThreshold is the number of finished pods kept before the oldest are deleted.
 	TerminatedPodGCThreshold int `yaml:"terminatedPodGCThreshold,omitempty"`
 }
 

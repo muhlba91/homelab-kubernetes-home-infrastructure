@@ -44,16 +44,9 @@ func CreateCluster(
 	networkConfig *network.Config,
 	ciliumConfig *cilModel.Config,
 ) (*clusterModel.Data, error) {
-	if flatcarConfig.Machine.Storage == nil || flatcarConfig.Machine.Storage.Disk == "" {
-		errStorage := errors.New("flatcar.machine.storage.disk is required")
-		log.Error().Err(errStorage).Msg("[flatcar] failed to validate storage config")
-		return nil, errStorage
-	}
-
-	if !slices.Contains(channels, flatcarConfig.ReleaseChannel()) {
-		errChannel := fmt.Errorf("flatcar.channel must be one of %v", channels)
-		log.Error().Err(errChannel).Msg("[flatcar] failed to validate channel config")
-		return nil, errChannel
+	if errConfig := validateConfig(flatcarConfig, networkConfig); errConfig != nil {
+		log.Error().Err(errConfig).Msg("[flatcar] failed to validate config")
+		return nil, errConfig
 	}
 
 	k3s, errK3s := readK3sRelease()
@@ -133,4 +126,39 @@ func CreateCluster(
 		Kubeconfig: kubeconfig,
 		Provider:   provider,
 	}, nil
+}
+
+// validateConfig checks that the configuration has every value the Ignition template uses.
+// flatcarConfig: configuration for flatcar.
+// networkConfig: configuration for network.
+func validateConfig(flatcarConfig *flatcarModel.Config, networkConfig *network.Config) error {
+	if !slices.Contains(channels, flatcarConfig.ReleaseChannel()) {
+		return fmt.Errorf("flatcar.channel must be one of %v", channels)
+	}
+
+	machine := flatcarConfig.Machine
+	if machine == nil || machine.Storage == nil || machine.Storage.Disk == "" {
+		return errors.New("flatcar.machine.storage.disk is required")
+	}
+	// the cluster is dual-stack, and k3s needs a node IP of each family
+	if machine.Network == nil || machine.Network.IPv4 == "" || machine.Network.IPv6 == "" {
+		return errors.New("flatcar.machine.network.ipv4 and ipv6 are required")
+	}
+	if networkConfig.IPv4 == nil || networkConfig.IPv6 == nil {
+		return errors.New("network.ipv4 and network.ipv6 are required")
+	}
+
+	cluster := flatcarConfig.Cluster
+	if cluster == nil || cluster.Network == nil || !dualStack(cluster.Network.PodSubnets) ||
+		!dualStack(cluster.Network.ServiceSubnets) {
+		return errors.New("flatcar.cluster.network.podSubnets and serviceSubnets need v4 and v6")
+	}
+
+	return nil
+}
+
+// dualStack reports whether the address configuration has an IPv4 and an IPv6 value.
+// addresses: the address configuration.
+func dualStack(addresses *flatcarModel.IPAddressConfig) bool {
+	return addresses != nil && addresses.V4 != "" && addresses.V6 != ""
 }
