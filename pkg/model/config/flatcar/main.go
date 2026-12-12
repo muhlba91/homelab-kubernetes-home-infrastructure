@@ -44,8 +44,10 @@ func (s *MachineStorageConfig) RootSizeMiB() int {
 
 // MachineNetworkConfig defines configuration data for the network of the Flatcar node.
 type MachineNetworkConfig struct {
-	// IPv4 is the static IPv4 address of the machine; IPv6 comes from router advertisements.
+	// IPv4 is the static IPv4 address of the machine; the API server, etcd and SSH use it.
 	IPv4 string `yaml:"ipv4,omitempty"`
+	// IPv6 is the static IPv6 address of the machine, used only as the second k3s node IP of a dual-stack cluster.
+	IPv6 string `yaml:"ipv6,omitempty"`
 	// MAC is the MAC address of the machine's network interface.
 	MAC string `yaml:"mac,omitempty"`
 }
