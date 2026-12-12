@@ -25,7 +25,7 @@ config:
   home_cluster-infrastructure-proxmox:secretStores:
     vault: false
   home_cluster-infrastructure-proxmox:flatcar:
-    channel: beta
+    channel: alpha
     autoReset: true
     machine:
       hostname: prototype-cluster-001
