@@ -180,15 +180,22 @@ storage:
           flannel-backend: none
           disable-network-policy: true
           disable-kube-proxy: true
+          # Flux installs the Gateway API CRDs, the GPU operator its runtime class; the rest is unused
           disable:
             - traefik
             - servicelb
             - local-storage
             - metrics-server
+            - gateway-api-crd
+            - runtimes
+          # Flux runs all Helm releases
+          disable-helm-controller: true
           secrets-encryption: true
           etcd-expose-metrics: true
           kube-controller-manager-arg:
             - bind-address=0.0.0.0
+            # every reboot leaves failed pods behind, and the default keeps 12500
+            - terminated-pod-gc-threshold={{ .flatcar.Cluster.PodGCThreshold }}
           kube-scheduler-arg:
             - bind-address=0.0.0.0
           kubelet-arg:

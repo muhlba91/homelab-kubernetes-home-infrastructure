@@ -7,6 +7,8 @@ const (
 	mibPerGiB = 1024
 	// defaultChannel is the release channel if none is configured.
 	defaultChannel = "stable"
+	// defaultTerminatedPodGCThreshold is the number of finished pods kept if none is configured.
+	defaultTerminatedPodGCThreshold = 100
 )
 
 // Config defines configuration data for the Flatcar node and its k3s cluster.
@@ -70,6 +72,16 @@ type MachineNetworkConfig struct {
 type ClusterConfig struct {
 	// Network is the network configuration for the cluster.
 	Network *ClusterNetworkConfig `yaml:"network,omitempty"`
+	// TerminatedPodGCThreshold is the number of finished pods kept before the oldest are deleted; defaults to 100.
+	TerminatedPodGCThreshold int `yaml:"terminatedPodGCThreshold,omitempty"`
+}
+
+// PodGCThreshold returns the number of finished pods kept before the oldest are deleted.
+func (c *ClusterConfig) PodGCThreshold() int {
+	if c.TerminatedPodGCThreshold == 0 {
+		return defaultTerminatedPodGCThreshold
+	}
+	return c.TerminatedPodGCThreshold
 }
 
 // ClusterNetworkConfig defines configuration data for the cluster network.
