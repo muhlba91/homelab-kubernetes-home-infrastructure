@@ -28,7 +28,10 @@ func main() {
 		if err != nil {
 			return err
 		}
-		_ = dir.Create(fmt.Sprintf("outputs/%s", config.Environment))
+		// a preview keeps the files: it cannot rewrite the kubeconfig while the k3s-kubeconfig command is pending
+		if !ctx.DryRun() {
+			_ = dir.Create(fmt.Sprintf("outputs/%s", config.Environment))
+		}
 
 		// resources
 		iam := serviceaccount.Create(ctx, googleConfig, secretStoresConfig)

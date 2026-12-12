@@ -26,6 +26,7 @@ config:
     vault: false
   home_cluster-infrastructure-proxmox:flatcar:
     channel: beta
+    autoReset: true
     machine:
       hostname: prototype-cluster-001
       network:

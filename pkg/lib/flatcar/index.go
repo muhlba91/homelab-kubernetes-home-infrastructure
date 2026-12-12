@@ -77,7 +77,7 @@ func CreateCluster(
 		return nil, errToken
 	}
 
-	ignition, errIgnition := renderIgnition(
+	ignition, configHash, errIgnition := renderIgnition(
 		ctx,
 		gatesConfig,
 		flatcarConfig,
@@ -91,11 +91,27 @@ func CreateCluster(
 		return nil, errIgnition
 	}
 
+	var dependsOn []pulumi.Resource
+	if flatcarConfig.AutoReset {
+		resetCmd, errReset := resetNode(
+			ctx,
+			flatcarConfig.Machine.Network.IPv4,
+			sshKey.PrivateKeyOpenssh,
+			ignition,
+			configHash,
+		)
+		if errReset != nil {
+			return nil, errReset
+		}
+		dependsOn = append(dependsOn, resetCmd)
+	}
+
 	provider, kubeconfig, kubeconfigCmd, errKubeconfig := fetchKubeconfig(
 		ctx,
 		flatcarConfig.Machine.Network.IPv4,
 		sshKey.PrivateKeyOpenssh,
 		ignition,
+		dependsOn,
 	)
 	if errKubeconfig != nil {
 		return nil, errKubeconfig
