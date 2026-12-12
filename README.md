@@ -61,7 +61,7 @@ pulumi stack output ssh --show-secrets --json | jq -r .hostPublicKey
 
 Flux is not installed by Pulumi: the CI pipeline runs `flux bootstrap github` for `cluster-bootstrap/<site>/` after `pulumi up`.
 
-The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current release of `flatcar.channel` (default: stable) and updates itself within that channel (`update_engine` with `REBOOT_STRATEGY=off`: it installs an update without rebooting, and the next reboot activates it). A change of `flatcar.channel` is applied with a reset (see below); a switch to a more stable channel takes effect once that channel's version is newer than the installed one, since `update_engine` does not downgrade.
+The k3s version is pinned once for all sites in `cluster-bootstrap/common/upgrades/versions.env` (`K3S_VERSION`). Pulumi uses it on day 0 (binary download with checksum) and the system-upgrade-controller plan applies it afterwards via Flux substitution (Kustomization `upgrades`, depends on `infrastructure`). Renovate bumps the pin; minor and major updates are not merged automatically. Flatcar is not pinned: it installs the current release of `flatcar.channel` (default: stable) and updates itself within that channel (`update_engine`). locksmithd reboots into a downloaded update inside `flatcar.rebootWindow` (default: daily at 00:00 for 1h, node time UTC); `k3s-drain` drains the node first, as on every shutdown. A change of `flatcar.channel` is applied with a reset (see below); a switch to a more stable channel takes effect once that channel's version is newer than the installed one, since `update_engine` does not downgrade.
 
 ### Changing the Node Configuration
 
@@ -236,6 +236,9 @@ Additionally, [Cilium](http://cilium.io) as the CNI is installed.
 flatcar:
   channel: the Flatcar release channel to install from and update in, one of lts, stable, beta, alpha (optional, default: stable)
   autoReset: resets the node with a changed configuration on pulumi up (optional, default: false)
+  rebootWindow: when locksmithd may reboot into a downloaded update, in UTC (optional)
+    start: daily ("00:00") or weekly ("Sun 00:00") start (default: 00:00)
+    length: window length as a Go duration (default: 1h)
   cluster:
     network:
       podSubnets:

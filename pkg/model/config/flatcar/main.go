@@ -9,6 +9,10 @@ const (
 	defaultChannel = "stable"
 	// defaultTerminatedPodGCThreshold is the number of finished pods kept if none is configured.
 	defaultTerminatedPodGCThreshold = 100
+	// defaultRebootWindowStart is the daily start of the reboot window if none is configured.
+	defaultRebootWindowStart = "00:00"
+	// defaultRebootWindowLength is the length of the reboot window if none is configured.
+	defaultRebootWindowLength = "1h"
 )
 
 // Config defines configuration data for the Flatcar node and its k3s cluster.
@@ -17,6 +21,8 @@ type Config struct {
 	Channel string `yaml:"channel,omitempty"`
 	// AutoReset applies a changed node configuration by resetting the node with the new Ignition.
 	AutoReset bool `yaml:"autoReset,omitempty"`
+	// RebootWindow is when locksmithd may reboot the node into a downloaded update.
+	RebootWindow *RebootWindowConfig `yaml:"rebootWindow,omitempty"`
 	// Machine is the machine configuration for the Flatcar node.
 	Machine *MachineConfig `yaml:"machine,omitempty"`
 	// Cluster is the k3s cluster configuration.
@@ -29,6 +35,30 @@ func (c *Config) ReleaseChannel() string {
 		return defaultChannel
 	}
 	return c.Channel
+}
+
+// RebootWindowConfig defines when locksmithd may reboot the node, in the node's time zone (UTC).
+type RebootWindowConfig struct {
+	// Start is the start of the window, daily ("00:00") or weekly ("Sun 00:00").
+	Start string `yaml:"start,omitempty"`
+	// Length is the length of the window as a Go duration ("1h").
+	Length string `yaml:"length,omitempty"`
+}
+
+// RebootWindowStart returns the start of the reboot window.
+func (c *Config) RebootWindowStart() string {
+	if c.RebootWindow == nil || c.RebootWindow.Start == "" {
+		return defaultRebootWindowStart
+	}
+	return c.RebootWindow.Start
+}
+
+// RebootWindowLength returns the length of the reboot window.
+func (c *Config) RebootWindowLength() string {
+	if c.RebootWindow == nil || c.RebootWindow.Length == "" {
+		return defaultRebootWindowLength
+	}
+	return c.RebootWindow.Length
 }
 
 // MachineConfig defines configuration data for the Flatcar node.

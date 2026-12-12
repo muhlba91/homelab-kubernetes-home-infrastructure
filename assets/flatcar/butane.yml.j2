@@ -97,13 +97,16 @@ storage:
       overwrite: true
       contents:
         inline: "{{ .configHash }}"
+    # locksmithd reboots into a downloaded update inside the window; k3s-drain drains the node first
     - path: /etc/flatcar/update.conf
       mode: 0644
       overwrite: true
       contents:
         inline: |
           GROUP={{ .flatcar.ReleaseChannel }}
-          REBOOT_STRATEGY=off
+          REBOOT_STRATEGY=reboot
+          LOCKSMITHD_REBOOT_WINDOW_START={{ .flatcar.RebootWindowStart }}
+          LOCKSMITHD_REBOOT_WINDOW_LENGTH={{ .flatcar.RebootWindowLength }}
 {{- if .gates.Nvidia }}
     - path: /etc/flatcar/enabled-sysext.conf
       mode: 0644
