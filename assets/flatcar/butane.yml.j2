@@ -223,6 +223,20 @@ systemd:
 
         [Install]
         RequiredBy=local-fs.target
+    # Ignition grows the ROOT partition, so Flatcar's extend-filesystems skips the filesystem
+    - name: resize-root.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Grow the ROOT filesystem to its partition
+        After=local-fs.target extend-filesystems.service
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/sbin/resize2fs /dev/disk/by-partlabel/ROOT
+
+        [Install]
+        WantedBy=multi-user.target
     # k3s runs its own containerd
     - name: docker.socket
       mask: true
