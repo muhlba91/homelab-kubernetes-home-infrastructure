@@ -4,7 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/random"
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/tls"
@@ -24,12 +27,20 @@ const (
 	k3sTokenLength = 48
 	// sshUser is the user that Pulumi and the owner log in as.
 	sshUser = "core"
+	// day and week are the periods of a daily and a weekly reboot window.
+	day  = 24 * time.Hour
+	week = 7 * day
 	// secretFileMode is the mode of written files that hold secrets.
 	secretFileMode os.FileMode = 0o600
 )
 
 // channels are the Flatcar release channels that flatcar-install and update_engine accept.
 var channels = []string{"lts", "stable", "beta", "alpha"} //nolint:gochecknoglobals // Go has no constant slices
+
+// rebootWindowStart matches the window starts locksmithd accepts: an optional weekday and a time of day.
+var rebootWindowStart = regexp.MustCompile(
+	`^((?i:mon|tue|wed|thu|fri|sat|sun) )?([01]?[0-9]|2[0-3]):[0-5][0-9]$`,
+)
 
 // CreateCluster renders the node's Ignition config, waits for k3s, fetches the kubeconfig and installs Cilium.
 // ctx: Pulumi context.
@@ -141,6 +152,10 @@ func validateConfig(
 		return fmt.Errorf("flatcar.channel must be one of %v", channels)
 	}
 
+	if errWindow := validateRebootWindow(flatcarConfig); errWindow != nil {
+		return errWindow
+	}
+
 	machine := flatcarConfig.Machine
 	if machine == nil || machine.Hostname == "" || machine.Storage == nil || machine.Storage.Disk == "" {
 		return errors.New("flatcar.machine.hostname and storage.disk are required")
@@ -171,4 +186,24 @@ func validateConfig(
 // addresses: the address configuration.
 func dualStack(addresses *flatcarModel.IPAddressConfig) bool {
 	return addresses != nil && addresses.V4 != "" && addresses.V6 != ""
+}
+
+// validateRebootWindow checks the reboot window, since locksmithd stops at the first reboot with an invalid one.
+// flatcarConfig: configuration for flatcar.
+func validateRebootWindow(flatcarConfig *flatcarModel.Config) error {
+	start := flatcarConfig.RebootWindowStart()
+	if !rebootWindowStart.MatchString(start) {
+		return fmt.Errorf("flatcar.rebootWindow.start %q must be \"HH:MM\" or \"Sun HH:MM\"", start)
+	}
+
+	length, errLength := time.ParseDuration(flatcarConfig.RebootWindowLength())
+	period := day
+	if strings.Contains(start, " ") {
+		period = week
+	}
+	if errLength != nil || length <= 0 || length >= period {
+		return fmt.Errorf("flatcar.rebootWindow.length must be a positive duration shorter than %s", period)
+	}
+
+	return nil
 }
