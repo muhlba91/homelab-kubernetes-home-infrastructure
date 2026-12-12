@@ -1,5 +1,12 @@
 package flatcar
 
+const (
+	// defaultRootSizeGiB is the size of the ROOT partition if none is configured.
+	defaultRootSizeGiB = 64
+	// mibPerGiB converts GiB to MiB.
+	mibPerGiB = 1024
+)
+
 // Config defines configuration data for the Flatcar node and its k3s cluster.
 type Config struct {
 	// Machine is the machine configuration for the Flatcar node.
@@ -14,6 +21,25 @@ type MachineConfig struct {
 	Hostname string `yaml:"hostname,omitempty"`
 	// Network is the network configuration for the machine.
 	Network *MachineNetworkConfig `yaml:"network,omitempty"`
+	// Storage is the disk layout of the machine.
+	Storage *MachineStorageConfig `yaml:"storage,omitempty"`
+}
+
+// MachineStorageConfig defines the disk layout of the Flatcar node: ROOT and a DATA partition mounted at /var.
+type MachineStorageConfig struct {
+	// Disk is the install disk; the same device is passed to flatcar-install.
+	Disk string `yaml:"disk,omitempty"`
+	// RootSizeGiB is the size of the ROOT partition; the DATA partition takes the rest of the disk.
+	RootSizeGiB int `yaml:"rootSizeGiB,omitempty"`
+}
+
+// RootSizeMiB returns the size of the ROOT partition in MiB.
+func (s *MachineStorageConfig) RootSizeMiB() int {
+	size := s.RootSizeGiB
+	if size == 0 {
+		size = defaultRootSizeGiB
+	}
+	return size * mibPerGiB
 }
 
 // MachineNetworkConfig defines configuration data for the network of the Flatcar node.

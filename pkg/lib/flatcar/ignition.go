@@ -9,6 +9,7 @@ import (
 	butane "github.com/coreos/butane/config"
 	"github.com/coreos/butane/config/common"
 	"github.com/muhlba91/pulumi-shared-library/pkg/util/template"
+	"github.com/pulumi/pulumi-tls/sdk/v5/go/tls"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
 	"github.com/rs/zerolog/log"
 
@@ -28,6 +29,7 @@ const sshKeysDir = "./assets/ssh"
 // networkConfig: configuration for network.
 // k3s: the k3s release to install.
 // publicKey: the generated public SSH key in OpenSSH format.
+// hostKey: the SSH host key of the node.
 // token: the k3s token.
 func renderIgnition(
 	ctx *pulumi.Context,
@@ -36,6 +38,7 @@ func renderIgnition(
 	networkConfig *network.Config,
 	k3s *k3sRelease,
 	publicKey pulumi.StringOutput,
+	hostKey *tls.PrivateKey,
 	token pulumi.StringOutput,
 ) (pulumi.StringOutput, error) {
 	sshKeys, errKeys := readSSHKeys()
@@ -43,15 +46,26 @@ func renderIgnition(
 		return pulumi.StringOutput{}, errKeys
 	}
 
-	ignition, _ := pulumi.All(publicKey, token).ApplyT(func(args []any) (string, error) {
+	ignition, _ := pulumi.All(
+		publicKey,
+		token,
+		hostKey.PrivateKeyOpenssh,
+		hostKey.PublicKeyOpenssh,
+	).ApplyT(func(args []any) (string, error) {
 		generatedKey, _ := args[0].(string)
 		k3sToken, _ := args[1].(string)
+		hostPrivateKey, _ := args[2].(string)
+		hostPublicKey, _ := args[3].(string)
 
 		rendered, errRender := template.Render("./assets/flatcar/butane.yml.j2", map[string]any{
 			"flatcar": flatcarConfig,
 			"network": networkConfig,
 			"gates":   gatesConfig,
 			"sshKeys": append([]string{strings.TrimSpace(generatedKey)}, sshKeys...),
+			"sshHostKey": map[string]string{
+				"Private": hostPrivateKey,
+				"Public":  strings.TrimSpace(hostPublicKey),
+			},
 			"k3s": map[string]string{
 				"URL":    k3s.URL,
 				"SHA256": k3s.SHA256,
