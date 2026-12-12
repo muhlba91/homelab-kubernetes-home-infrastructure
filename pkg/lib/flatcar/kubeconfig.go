@@ -19,8 +19,8 @@ import (
 const (
 	// kubeconfigScript waits for k3s and prints its kubeconfig; it runs on the node.
 	kubeconfigScript = "./assets/flatcar/kubeconfig.sh"
-	// kubeconfigTimeout covers the manual install and the first boot of the node.
-	kubeconfigTimeout = "60m"
+	// nodeTimeout covers the manual install, a reset and the first boot of the node.
+	nodeTimeout = "60m"
 	// dialTimeoutSeconds is the timeout of a single SSH connection attempt.
 	dialTimeoutSeconds = 30
 	// refreshLayout formats the monthly refresh trigger: the client certificate of the kubeconfig is valid for 365 days
@@ -34,11 +34,13 @@ const (
 // ipv4: the IPv4 address of the node.
 // privateKey: the generated private SSH key in OpenSSH format.
 // ignition: the Ignition config; a change fetches the kubeconfig again, as does a new month.
+// dependsOn: resources to wait for, such as the reset of the node.
 func fetchKubeconfig(
 	ctx *pulumi.Context,
 	ipv4 string,
 	privateKey pulumi.StringOutput,
 	ignition pulumi.StringOutput,
+	dependsOn []pulumi.Resource,
 ) (*k8sProvider.Provider, pulumi.StringOutput, pulumi.Resource, error) {
 	script, errRead := os.ReadFile(kubeconfigScript)
 	if errRead != nil {
@@ -47,21 +49,16 @@ func fetchKubeconfig(
 	}
 
 	cmd, errCmd := remote.NewCommand(ctx, "k3s-kubeconfig", &remote.CommandArgs{
-		Connection: remote.ConnectionArgs{
-			Host:           pulumi.String(ipv4),
-			User:           pulumi.String(sshUser),
-			PrivateKey:     privateKey,
-			DialErrorLimit: pulumi.Int(-1),
-			PerDialTimeout: pulumi.Int(dialTimeoutSeconds),
-		},
-		Create:   pulumi.String("sh -s"),
-		Stdin:    pulumi.String(string(script)),
-		Logging:  remote.LoggingStderr,
-		Triggers: pulumi.Array{ignition, pulumi.String(time.Now().UTC().Format(refreshLayout))},
-	}, pulumi.AdditionalSecretOutputs([]string{"stdout"}), pulumi.Timeouts(&pulumi.CustomTimeouts{
-		Create: kubeconfigTimeout,
-		Update: kubeconfigTimeout,
-	}))
+		Connection: nodeConnection(ipv4, privateKey),
+		Create:     pulumi.String("sh -s"),
+		Stdin:      pulumi.String(string(script)),
+		Logging:    remote.LoggingStderr,
+		Triggers:   pulumi.Array{ignition, pulumi.String(time.Now().UTC().Format(refreshLayout))},
+	},
+		pulumi.AdditionalSecretOutputs([]string{"stdout"}),
+		pulumi.DependsOn(dependsOn),
+		pulumi.Timeouts(&pulumi.CustomTimeouts{Create: nodeTimeout, Update: nodeTimeout}),
+	)
 	if errCmd != nil {
 		log.Error().Err(errCmd).Msg("[flatcar][kubeconfig] failed to create k3s-kubeconfig command")
 		return nil, pulumi.StringOutput{}, nil, errCmd
@@ -85,4 +82,17 @@ func fetchKubeconfig(
 	}
 
 	return provider, kubeconfig, cmd, nil
+}
+
+// nodeConnection returns the SSH connection to the node; it retries until the node is reachable.
+// ipv4: the IPv4 address of the node.
+// privateKey: the generated private SSH key in OpenSSH format.
+func nodeConnection(ipv4 string, privateKey pulumi.StringOutput) remote.ConnectionArgs {
+	return remote.ConnectionArgs{
+		Host:           pulumi.String(ipv4),
+		User:           pulumi.String(sshUser),
+		PrivateKey:     privateKey,
+		DialErrorLimit: pulumi.Int(-1),
+		PerDialTimeout: pulumi.Int(dialTimeoutSeconds),
+	}
 }

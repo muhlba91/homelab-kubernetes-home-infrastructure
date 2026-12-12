@@ -77,6 +77,8 @@ sudo flatcar-reset --keep-machine-id --keep-paths /etc/rancher/node
 sudo systemctl reboot
 ```
 
+With `flatcar.autoReset` enabled, `pulumi up` does this itself whenever the Ignition changes: it stores the new Ignition on the node and resets the node if the configuration differs from `/etc/flatcar/config-hash`. That hash leaves out the k3s release, so a new k3s version never resets the node; the system-upgrade-controller applies it. A reset wipes `ROOT` and reboots the node, and `k3s-kubeconfig` waits until k3s is back; a node installed without that file is reset on the first `pulumi up` with the flag.
+
 ### Recreating the Virtual Machine
 
 If the VM is recreated with new disks for the same stack, install it again from the Ignition. `k3s-kubeconfig` and `helm-cilium` are create-only Pulumi commands, so they need to be replaced (`k3s-kubeconfig` also re-runs when the Ignition changes or a new month starts):
@@ -232,6 +234,7 @@ Additionally, [Cilium](http://cilium.io) as the CNI is installed.
 ```yaml
 flatcar:
   channel: the Flatcar release channel to install from and update in, one of lts, stable, beta, alpha (optional, default: stable)
+  autoReset: resets the node with a changed configuration on pulumi up (optional, default: false)
   cluster:
     network:
       podSubnets:

@@ -13,6 +13,8 @@ const (
 type Config struct {
 	// Channel is the Flatcar release channel to install from and update in.
 	Channel string `yaml:"channel,omitempty"`
+	// AutoReset applies a changed node configuration by resetting the node with the new Ignition.
+	AutoReset bool `yaml:"autoReset,omitempty"`
 	// Machine is the machine configuration for the Flatcar node.
 	Machine *MachineConfig `yaml:"machine,omitempty"`
 	// Cluster is the k3s cluster configuration.

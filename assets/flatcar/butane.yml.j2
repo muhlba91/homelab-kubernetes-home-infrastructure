@@ -93,6 +93,12 @@ storage:
         inline: |
           [Journal]
           SystemMaxUse=2G
+    # compared by the automatic reset; the hash leaves out the k3s release
+    - path: /etc/flatcar/config-hash
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: "{{ .configHash }}"
     - path: /etc/flatcar/update.conf
       mode: 0644
       overwrite: true
