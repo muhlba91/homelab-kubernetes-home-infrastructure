@@ -47,7 +47,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # Go comes from mise; setup-go only restores the module cache.
+      # Go comes from mise; setup-go only restores the module cache
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
 
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
@@ -57,8 +57,7 @@ jobs:
           skip-cache: true
           skip-save-cache: true
 
-      - run: |
-          go vet ./...
+      - run: go vet ./...
 
   actionlint:
     runs-on: ubuntu-latest
@@ -73,8 +72,37 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      - run: |
-          actionlint
+      - run: actionlint
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    name: ShellCheck
+
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - run: shellcheck assets/flatcar/*.sh assets/helm/*.sh assets/vault/*.sh
+
+  rumdl:
+    runs-on: ubuntu-latest
+    name: Markdown Lint
+
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - run: rumdl check
 
   yamllint:
     runs-on: ubuntu-latest
@@ -89,8 +117,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - run: |
-          yamllint .
+      - run: yamllint .
 
   test:
     runs-on: ubuntu-latest
@@ -107,11 +134,10 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # Go comes from mise; setup-go only restores the module cache.
+      # Go comes from mise; setup-go only restores the module cache
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
 
-      - run: |
-          make test
+      - run: make test
 
       - run: |
           go install github.com/mattn/goveralls@latest
@@ -125,6 +151,9 @@ jobs:
     name: Pulumi Preview
     needs:
       - lint
+      - actionlint
+      - shellcheck
+      - rumdl
       - yamllint
       - test
     permissions:
@@ -148,7 +177,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # Go comes from mise; setup-go only restores the module cache.
+      # Go comes from mise; setup-go only restores the module cache
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
 
       - uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
@@ -184,20 +213,18 @@ jobs:
           workload_identity_provider: ${{ env.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GOOGLE_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
-      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ env.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ env.TS_OAUTH_SECRET }}
           tags: tag:github-actions
 
-      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7
+      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: preview
           stack-name: ${{ matrix.site }}
           comment-on-pr: true
-          refresh:
-            ${{ github.event.pull_request.head.repo.full_name == github.repository
-            }}
+          refresh: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         env:
           GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
           VAULT_ADDR: "${{ secrets.VAULT_ADDR }}"

@@ -11,8 +11,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 env:
   GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
@@ -21,6 +20,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     name: Check for Update
+    permissions:
+      contents: write
+      pull-requests: write
     strategy:
       max-parallel: 12
       matrix:
@@ -28,6 +30,10 @@ jobs:
           - vie
 
     steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -42,12 +48,12 @@ jobs:
             --cluster-domain cluster.local \
             --export > ./cluster-bootstrap/${{ matrix.site }}/flux-system/gotk-components.yaml
 
-          VERSION="$(flux -v)"
+          VERSION="$(flux version --client -o json | jq -r .flux)"
           echo "flux_version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
-          branch: chore/update-flux
+          branch: chore/update-flux-${{ matrix.site }}
           delete-branch: true
           commit-message: "chore(deps): update flux to ${{ steps.update.outputs.flux_version }}"
           title: "[Flux] Update Flux to ${{ steps.update.outputs.flux_version }}"
@@ -56,4 +62,4 @@ jobs:
 
             Changelog: https://github.com/fluxcd/flux2/releases/tag/${{ steps.update.outputs.flux_version }}
           committer: GitHub <noreply@github.com>
-          author: ${{ github.action }} <${{ github.action }}+github-actions[bot]@users.noreply.github.com>
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
