@@ -121,7 +121,13 @@ func CreateCluster(
 	if errKubeconfig != nil {
 		return nil, errKubeconfig
 	}
-	cilium.DeployCilium(ctx, ciliumConfig, pulumi.DependsOn([]pulumi.Resource{kubeconfigCmd}))
+	if errCilium := cilium.DeployCilium(
+		ctx,
+		ciliumConfig,
+		pulumi.DependsOn([]pulumi.Resource{kubeconfigCmd}),
+	); errCilium != nil {
+		return nil, errCilium
+	}
 
 	ctx.Export("k3s", pulumi.Map{
 		"version": pulumi.String(k3s.Version),
