@@ -105,8 +105,8 @@ storage:
         inline: |
           GROUP={{ .flatcar.ReleaseChannel }}
           REBOOT_STRATEGY=reboot
-          LOCKSMITHD_REBOOT_WINDOW_START={{ .flatcar.RebootWindowStart }}
-          LOCKSMITHD_REBOOT_WINDOW_LENGTH={{ .flatcar.RebootWindowLength }}
+          LOCKSMITHD_REBOOT_WINDOW_START="{{ .flatcar.RebootWindowStart }}"
+          LOCKSMITHD_REBOOT_WINDOW_LENGTH="{{ .flatcar.RebootWindowLength }}"
 {{- if .gates.Nvidia }}
     - path: /etc/flatcar/enabled-sysext.conf
       mode: 0644
@@ -211,39 +211,61 @@ storage:
           set -eu
 
           kubectl() { /opt/bin/k3s kubectl "$@"; }
+          api_ready() { kubectl --request-timeout=5s get --raw=/readyz >/dev/null 2>&1; }
           mapped() { find /sys/bus/rbd/devices -mindepth 1 -maxdepth 1 2>/dev/null | wc -l; }
           preparing() {
             busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
               org.freedesktop.login1.Manager PreparingForShutdown | grep -q true
           }
+          stop_uncordon() {
+            # sentinel guards against killing a reused PID after uncordon exited
+            if [ -n "${uncordon:-}" ] && [ ! -f "${uncordoned}" ]; then
+              kill "${uncordon}" 2>/dev/null || true
+            fi
+            uncordon=
+          }
+          cleanup() {
+            stop_uncordon
+            # unquoted: monitor may be unset if the script exits early
+            kill ${monitor:-} 2>/dev/null || true
+            rm -f "${fifo}" "${uncordoned}"
+          }
           node=$(hostname)
           fifo=/run/k3s-drain.fifo
-          rm -f "${fifo}"
+          uncordoned=/run/k3s-drain.uncordoned
+          rm -f "${fifo}" "${uncordoned}"
           mkfifo "${fifo}"
-          # unquoted: either PID may be unset
-          trap 'rm -f "${fifo}"; kill ${monitor:-} ${uncordon:-} 2>/dev/null || true' EXIT
-          # opened read-write, so busctl starts without waiting for a reader
-          exec 3<>"${fifo}"
+          trap cleanup EXIT
 
+          # parent holds only the read end so a busctl exit sends EOF to grep;
+          # set -e then exits non-zero and systemd restarts the unit
           busctl monitor --json=short \
-            --match "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'" >&3 &
+            --match "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'" >"${fifo}" &
           monitor=$!
+          exec 3<"${fifo}"
 
           # the drain of the previous shutdown left the node cordoned
-          (until kubectl uncordon "${node}" >/dev/null 2>&1; do sleep 10; done) &
+          (until kubectl --request-timeout=5s uncordon "${node}" >/dev/null 2>&1; do sleep 10; done
+            : >"${uncordoned}") &
           uncordon=$!
 
           # a shutdown that started before the monitor subscribed is seen by the property
           if ! preparing; then
             grep -q -m1 'PrepareForShutdown.*"data":\[true\]' <&3
           fi
-          kill "${uncordon}" 2>/dev/null || true
+          stop_uncordon
 
           echo "shutdown started, draining ${node}"
           # the Rook pods keep running until systemd stops them, so the other pods can still unmount their volumes;
           # 150s for the drain and 90s for the unmaps stay below logind's InhibitDelayMaxSec
-          if kubectl drain "${node}" --pod-selector='!rook_cluster' --ignore-daemonsets --delete-emptydir-data \
-            --force --disable-eviction --timeout=150s; then
+          drain_rc=0
+          kubectl drain "${node}" --pod-selector='!rook_cluster' --ignore-daemonsets --delete-emptydir-data \
+            --force --disable-eviction --timeout=150s || drain_rc=$?
+          if [ "${drain_rc}" -ne 0 ]; then
+            echo "drain exited with ${drain_rc}" >&2
+          fi
+          # skip waiting if nothing is mapped or the API is down (nothing could be evicted)
+          if [ "$(mapped)" -gt 0 ] && { [ "${drain_rc}" -eq 0 ] || api_ready; }; then
             for _ in $(seq 45); do
               [ "$(mapped)" -eq 0 ] && break
               sleep 2
