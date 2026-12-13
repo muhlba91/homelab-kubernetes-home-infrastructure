@@ -10,7 +10,7 @@ This repository contains the infrastructure as code (IaC) for the `home-cluster`
 
 ## Requirements
 
-- [mise](https://mise.jdx.dev), which provides Go, Pulumi, helm, flux and golangci-lint (see [Development](#development))
+- [mise](https://mise.jdx.dev)
 
 ## Creating the Infrastructure
 
@@ -20,10 +20,24 @@ To create the infrastructure and deploy the cluster, a [Pulumi Stack](https://ww
 
 The node runs [Flatcar Container Linux](https://www.flatcar.org) with [k3s](https://k3s.io). Pulumi renders the Butane template `assets/flatcar/butane.yml.j2` to Ignition and writes it to `outputs/<site>/ignition.json`, which is also uploaded to the assets bucket like the other output files. On a new site, run `pulumi up` (see [Deploying the Stack](#deploying-the-stack)): the Ignition is written first, then Pulumi waits up to 60 minutes for k3s on the node. Install the node from that Ignition (`outputs/<site>/ignition.json` or the assets bucket) meanwhile:
 
-- bare metal: boot the Flatcar live ISO and run `flatcar-install -d <disk> -C <channel> -i ignition.json`, with the disk from `flatcar.machine.storage.disk` and the channel from `flatcar.channel`
-- virtual machine: the Ignition is passed via `fw_cfg`
+- bare metal: boot the Flatcar live ISO and install to `flatcar.machine.storage.disk` from `flatcar.channel`:
 
-Before reinstalling a node, wipe the install disk (never the Ceph disks) from the live system with `blkdiscard -f <disk>`, or `blkdiscard -z -f <disk>` if discard is not supported: `flatcar-install` leaves the rest of the disk, including the old `DATA` filesystem, and Ignition would reuse it.
+  ```bash
+  # install Flatcar with the rendered Ignition
+  flatcar-install -d <disk> -C <channel> -i ignition.json
+  ```
+
+- virtual machine: pass the Ignition via `fw_cfg`
+
+Before reinstalling a node, wipe the install disk (never the Ceph disks) from the live system: `flatcar-install` leaves the rest of the disk, including the old `DATA` filesystem, and Ignition would reuse it.
+
+```bash
+# wipe the install disk before flatcar-install
+blkdiscard -f <disk>
+
+# if discard is not supported
+blkdiscard -z -f <disk>
+```
 
 On first boot, Ignition partitions the disk into `ROOT` and `DATA`. `DATA` is mounted at `/var` and holds the k3s data (etcd, images), the kubelet and the Rook mon store.
 
@@ -72,7 +86,8 @@ Configuration changes are applied by running Ignition again on a reset node. A r
 pulumi up
 
 # on the node: replace the Ignition, clear the upgrade label of the only plan, reset and reboot
-sudo cp ignition.json /oem/config.ign
+sudo install -m 0600 ignition.json /oem/config.ign
+rm -f ignition.json
 sudo /opt/bin/k3s kubectl label node "$(hostname)" plan.upgrade.cattle.io/k3s-server-
 sudo flatcar-reset --keep-machine-id --keep-paths /etc/rancher/node
 sudo systemctl reboot
@@ -229,7 +244,7 @@ network:
 
 ### Flatcar
 
-[Flatcar Container Linux](https://www.flatcar.org) with [k3s](https://k3s.io) is used as the Kubernetes distribution.
+Flatcar Container Linux with k3s is used as the Kubernetes distribution.
 Additionally, [Cilium](http://cilium.io) as the CNI is installed.
 
 ```yaml
@@ -237,8 +252,8 @@ flatcar:
   channel: the Flatcar release channel to install from and update in, one of lts, stable, beta, alpha (optional, default: stable)
   autoReset: resets the node with a changed configuration on pulumi up (optional, default: false)
   rebootWindow: when locksmithd may reboot into a downloaded update, in UTC (optional)
-    start: daily ("00:00") or weekly ("Sun 00:00") start (default: 00:00)
-    length: window length as a Go duration (default: 1h)
+    start: daily or weekly start (optional, default: 00:00, e.g. "Sun 00:00")
+    length: window length as a Go duration (optional, default: 1h)
   cluster:
     network:
       podSubnets:
@@ -270,7 +285,7 @@ clusterIntegration:
 
 ## Development
 
-Tool versions (Go, golangci-lint, Pulumi, helm, flux) are managed with [mise](https://mise.jdx.dev): run `mise trust` and `mise install` once, then use the usual commands (`make ...`, `go test ./...`).
+Tool versions (Go, golangci-lint, Pulumi, helm, flux) are managed with mise: run `mise trust` and `mise install` once, then use the usual commands (`make ...`, `go test ./...`).
 
 ---
 
