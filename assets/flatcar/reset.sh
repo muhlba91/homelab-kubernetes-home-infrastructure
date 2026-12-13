@@ -5,9 +5,9 @@
 set -eu
 
 tmp=$(mktemp)
+trap 'rm -f "${tmp}"' EXIT
 cat >"${tmp}"
 sudo install -m 0600 "${tmp}" /oem/config.ign
-rm -f "${tmp}"
 
 if [ "$(cat /etc/flatcar/config-hash 2>/dev/null)" = "${CONFIG_HASH}" ]; then
   echo "node configuration unchanged, no reset" >&2
