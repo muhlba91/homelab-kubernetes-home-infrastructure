@@ -1,4 +1,5 @@
 ---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization.json
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -6,7 +7,7 @@ resources:
   - gotk-sync.yaml
 patches:
   - patch: |
-      # Mount Google Cloud key for KMS key access
+      # mount Google Cloud key for KMS key access
       apiVersion: apps/v1
       kind: Deployment
       metadata:
@@ -35,15 +36,12 @@ patches:
       kind: Deployment
       name: kustomize-controller
   - patch: |
-      # Set custom concurrency
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --concurrent=3
-      # Enable drift detection and correction
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --feature-gates=DetectDrift=true,CorrectDrift=true
-      # Enable OOM watch feature
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --feature-gates=OOMWatch=true
@@ -53,7 +51,6 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --oom-watch-interval=3s
-      # Set resources
       - op: replace
         path: /spec/template/spec/containers/0/resources
         value:
@@ -66,11 +63,9 @@ patches:
       kind: Deployment
       name: helm-controller
   - patch: |
-      # Set custom concurrency
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --concurrent=3
-      # Set resources
       - op: replace
         path: /spec/template/spec/containers/0/resources
         value:
@@ -83,11 +78,9 @@ patches:
       kind: Deployment
       name: kustomize-controller
   - patch: |
-      # Set custom concurrency
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --concurrent=3
-      # Set resources
       - op: replace
         path: /spec/template/spec/containers/0/resources
         value:
@@ -100,7 +93,6 @@ patches:
       kind: Deployment
       name: source-controller
   - patch: |
-      # Set resources
       - op: replace
         path: /spec/template/spec/containers/0/resources
         value:
