@@ -21,7 +21,6 @@ config:
     ipv6:
       cidrMask: 64
       enabled: true
-      gateway: 2a01:aea0:dd3:25a::1
     nameservers:
       - 10.0.0.1
       - 1.1.1.1
@@ -398,5 +397,4 @@ config:
             secure: v1:CP/z7jMWhLRfoua1:5DbA6N5akoAeJ3wCmvANrUyQsbksWLfu79f+9ybhCdfOMwmkCbCnlMYGiwGDpAAq
   home_cluster-infrastructure-proxmox:scaleway:
     project: b47e1b1d-8201-4e51-9ce0-9d39678751a6
-    dnsProject: bc87ca3f-e096-46cc-b849-fef5cb361511
     organizationId: 2535e3b0-5c19-476b-8c0b-8a2a5bfac7c3
