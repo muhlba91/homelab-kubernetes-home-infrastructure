@@ -9,7 +9,7 @@ import (
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/secretstores"
 )
 
-// CreateBuckets creates the GCS bucket resources.
+// CreateBuckets creates the Scaleway bucket resources.
 // ctx: Pulumi context.
 // scalewayConfig: Configuration for Scaleway.
 // bucketsConfig: Configuration for buckets.
@@ -19,6 +19,7 @@ func CreateBuckets(
 	scalewayConfig *scaleway.Config,
 	bucketsConfig *bucket.Config,
 	secretStoresConfig *secretstores.Config,
-) {
-	_ = scw.CreateBuckets(ctx, scalewayConfig, bucketsConfig, secretStoresConfig)
+) error {
+	_, err := scw.CreateBuckets(ctx, scalewayConfig, bucketsConfig, secretStoresConfig)
+	return err
 }

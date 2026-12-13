@@ -1,15 +1,14 @@
 package flux
 
 import (
-	"github.com/rs/zerolog/log"
-
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/kubernetes/namespace"
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/kubernetes/secret"
 	"github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+	"github.com/rs/zerolog/log"
 )
 
-// deploySecrets creates the ksops secrets.
+// deploySecrets creates the Flux SOPS secrets.
 // ctx: Pulumi context.
 // serviceAccountKey: the flux credentials for GCP.
 // provider: the kubernetes provider.
@@ -17,7 +16,7 @@ func deploySecrets(
 	ctx *pulumi.Context,
 	serviceAccountKey pulumi.StringOutput,
 	provider *kubernetes.Provider,
-) {
+) error {
 	opts := []pulumi.ResourceOption{pulumi.Provider(provider), pulumi.Protect(false)}
 
 	namespaceName := "flux-system"
@@ -27,6 +26,7 @@ func deploySecrets(
 	})
 	if errNs != nil {
 		log.Error().Err(errNs).Msg("[flux][secret] failed to create namespace")
+		return errNs
 	}
 
 	_, errSec := secret.Create(ctx, &secret.CreateOptions{
@@ -39,5 +39,8 @@ func deploySecrets(
 	})
 	if errSec != nil {
 		log.Error().Err(errSec).Msg("[flux][secret] failed to create secret")
+		return errSec
 	}
+
+	return nil
 }
