@@ -2,9 +2,9 @@
 
 [![Build status](https://img.shields.io/github/actions/workflow/status/muhlba91/homelab-kubernetes-home-infrastructure/pipeline.yml?style=for-the-badge)](https://github.com/muhlba91/homelab-kubernetes-home-infrastructure/actions/workflows/pipeline.yml)
 [![License](https://img.shields.io/github/license/muhlba91/homelab-kubernetes-home-infrastructure?style=for-the-badge)](LICENSE.md)
-[![](https://api.scorecard.dev/projects/github.com/muhlba91/homelab-kubernetes-home-infrastructure/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/muhlba91/homelab-kubernetes-home-infrastructure)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/muhlba91/homelab-kubernetes-home-infrastructure/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/muhlba91/homelab-kubernetes-home-infrastructure)
 
-This repository contains the infrastructure as code (IaC) for the `home-cluster` using [Pulumi](http://pulumi.com).
+This repository contains the infrastructure as code (IaC) for the `home-cluster` using [Pulumi](https://www.pulumi.com).
 
 ---
 
@@ -111,8 +111,6 @@ pulumi refresh
 pulumi up
 ```
 
-Check `cilium status` afterwards, as `assets/helm/install.sh` hides errors.
-
 ## Destroying the Infrastructure
 
 The Pulumi resources can be destroyed via:
@@ -125,18 +123,10 @@ The VM is not managed by Pulumi and stays in place.
 
 ## Environment Variables
 
-The program needs Google Cloud credentials (secrets encryption: Cloud KMS; Google Cloud resources), the Scaleway
-variables (`SCW_*`), a Vault token (`VAULT_ADDR`, `VAULT_TOKEN`) and a Pulumi token. They come from Vault through
-[fnox](https://fnox.jdx.dev) (`fnox.toml`, installed by mise), in CI and locally:
+The program needs Google Cloud credentials (secrets encryption: Cloud KMS; Google Cloud resources), the Scaleway variables (`SCW_*`), a Vault token (`VAULT_ADDR`, `VAULT_TOKEN`) and a Pulumi token. They come from Vault through [fnox](https://fnox.jdx.dev) (`fnox.toml`, installed by mise), in CI and locally:
 
-- **CI** (`FNOX_PROFILE=ci`): `hashicorp/vault-action` only logs in (GitHub OIDC, `exportToken`; Pulumi's Vault
-  provider uses that token); fnox reads the values listed in `fnox.toml`, plus the runner's Tailscale login and Flux's
-  GitHub token (`GH_PAT_TOKEN`). Pulumi logs in through OIDC (`pulumi/auth-actions`).
-- **Locally** (`FNOX_PROFILE=dev`, set on the Mac by the dotfiles and on the dev VMs by NixOS): the Pulumi token,
-  Google Cloud credentials impersonating the CI service account (built from the machine's own key,
-  `GCP_SOURCE_CREDENTIALS` in the global fnox config), and a short-lived `VAULT_TOKEN` with this repository's CI
-  policy, minted with the machine's Vault token through the token role `dev-infrastructure-repo-tokens` (the `vault`
-  lease; reused for up to an hour).
+- **CI** (`FNOX_PROFILE=ci`): `hashicorp/vault-action` only logs in (GitHub OIDC, `exportToken`; Pulumi's Vault provider uses that token); fnox reads the values listed in `fnox.toml`, plus the runner's Tailscale login and Flux's GitHub token (`GH_PAT_TOKEN`). Pulumi logs in through OIDC (`pulumi/auth-actions`).
+- **Locally** (`FNOX_PROFILE=dev`, set on the Mac by the dotfiles and on the dev VMs by NixOS): the Pulumi token, Google Cloud credentials impersonating the CI service account (built from the machine's own key, `GCP_SOURCE_CREDENTIALS` in the global fnox config), and a short-lived `VAULT_TOKEN` with this repository's CI policy, minted with the machine's Vault token through the token role `dev-infrastructure-repo-tokens` (the `vault` lease; reused for up to an hour).
 
 ```bash
 fnox exec -- pulumi preview --stack vie
@@ -168,6 +158,8 @@ gates:
   homeAssistant: enables the Home Assistant integration
   externalDns: enables the External DNS integration
   certManager: enables the Cert Manager integration
+  flux: enables the Flux integration
+  nvidia: enables the Flatcar NVIDIA driver sysext
   cluster: enables the cluster creation integration
 ```
 
@@ -183,19 +175,25 @@ backupBucketId: the bucket identifier to configure backups to
 ```yaml
 secretStores:
   vault: enables storing secrets to Vault
+  vaultMount: the Vault KV mount path (required when vault is true)
 ```
 
 ### S3 Buckets
 
 ```yaml
 buckets:
-  gcs: # map of bucket names to their configuration
+  scaleway: # map of bucket names to their configuration
     <name>:
       vaultPath: the Vault path to store the credentials at (optional)
       defaultName: the default name to create the bucket with (optional)
       defaultBucket: creates a new bucket with the same name (optional)
       mainBucket: uses the main bucket (optional)
       backupBucket: uses the backup bucket (optional)
+      cors: # CORS configuration for a created default bucket (optional)
+        maxAgeSeconds: maximum age of the preflight request in seconds (optional)
+        method: list of allowed HTTP methods (optional)
+        origin: list of allowed origins (optional)
+        responseHeader: list of allowed response headers (optional)
 ```
 
 ### Passwords
@@ -205,25 +203,44 @@ passwords:
   data: # map of Vault paths to the password entries stored at that path
     <vaultPath>:
       <vaultKey>: # map of keys to store within the secret at vaultPath
-        length: the length of the password (optional)
-        special: whether to include special characters (optional)
-        password: a literal password value to use instead of generating one (optional)
+        length: the length of the password (optional, default: 16)
+        special: whether to include special characters (optional, default: true)
+        prefix: literal prefix prepended to a generated password (optional)
+        password: literal password value instead of generating one; cannot be combined with length, special or prefix (optional)
 ```
 
 Multiple `<vaultKey>` entries under the same `<vaultPath>` are merged into a single Vault secret object, e.g. setting `example-path.token.length: 16` and `example-path.credential.length: 32` writes one Vault secret at `example-path` containing both a `token` and a `credential` key.
 
 ### Google Cloud
 
-Flux deployed applications can reference secrets being encrypted with [sops](https://github.com/mozilla/sops).
-We need to specify, and allow access to this encryption stored in [Google KMS](https://cloud.google.com/security-key-management).
+Flux deployed applications can reference secrets encrypted with [sops](https://github.com/mozilla/sops). Access to the encryption key in [Google KMS](https://cloud.google.com/security-key-management) is configured below.
 
 ```yaml
 google:
-  project: the GCP project to create all resources in
-  encryptionKey: references the sops encryption key
+  project: the GCP project to create resources in
+  dnsProject: the GCP project holding Cloud DNS zones
+  serviceAccounts: list of extra GCP service account names to create (optional)
+  encryptionKey: # references the sops encryption key
     cryptoKeyId: the CryptoKey identifier
     keyringId: the KeyRing identifier
     location: the location of the key
+```
+
+### Scaleway
+
+```yaml
+scaleway:
+  organizationId: the Scaleway organization ID
+  project: the Scaleway project ID
+```
+
+### Cilium
+
+```yaml
+cilium:
+  podSubnets:
+    v4: the IPv4 pod subnet
+    v6: the IPv6 pod subnet
 ```
 
 ### Network
@@ -238,20 +255,18 @@ network:
   ipv6:
     cidrMask: the CIDR mask of the internal network, also the prefix length of the node IPv6
     enabled: enables IPv6 networking
-    gateway: the IPv6 gateway
   nameservers: a list of all nameservers to set (IPv4, IPv6)
 ```
 
 ### Flatcar
 
-Flatcar Container Linux with k3s is used as the Kubernetes distribution.
-Additionally, [Cilium](http://cilium.io) as the CNI is installed.
+Flatcar Container Linux with k3s is used as the Kubernetes distribution. Additionally, [Cilium](https://cilium.io) is installed as the CNI.
 
 ```yaml
 flatcar:
   channel: the Flatcar release channel to install from and update in, one of lts, stable, beta, alpha (optional, default: stable)
   autoReset: resets the node with a changed configuration on pulumi up (optional, default: false)
-  rebootWindow: when locksmithd may reboot into a downloaded update, in UTC (optional)
+  rebootWindow: # when locksmithd may reboot into a downloaded update, in UTC (optional)
     start: daily or weekly start (optional, default: 00:00, e.g. "Sun 00:00")
     length: window length as a Go duration (optional, default: 1h)
   cluster:
@@ -283,13 +298,11 @@ clusterIntegration:
 
 ---
 
-## Development
-
-Tool versions (Go, golangci-lint, Pulumi, helm, flux) are managed with mise: run `mise trust` and `mise install` once, then use the usual commands (`make ...`, `go test ./...`).
-
----
-
 ## Continuous Integration and Automations
 
-- [GitHub Actions](https://docs.github.com/en/actions) are linting, and verifying the code.
-- [Renovate Bot](https://github.com/renovatebot/renovate) is updating Go modules, and GitHub Actions.
+- [GitHub Actions](https://docs.github.com/en/actions) lints, verifies, previews and deploys the Pulumi stacks, and runs Flux bootstrap on pushes to `main`.
+- [Renovate Bot](https://github.com/renovatebot/renovate) updates Go modules, GitHub Actions, pre-commit hooks, mise tools, the pinned k3s version and the system-upgrade-controller manifests.
+
+## Development
+
+Tool versions (Go, golangci-lint, Pulumi, helm, flux, fnox, vault, jq, actionlint, shellcheck, rumdl) are managed with mise: run `mise trust` and `mise install` once, then use the usual commands (`make ...`, `go test ./...`).
