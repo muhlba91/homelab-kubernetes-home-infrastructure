@@ -3,7 +3,6 @@ package flatcar
 import (
 	"errors"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,13 +24,15 @@ import (
 const (
 	// k3sTokenLength is the length of the generated k3s token.
 	k3sTokenLength = 48
-	// sshUser is the user that Pulumi and the owner log in as.
-	sshUser = "core"
 	// day and week are the periods of a daily and a weekly reboot window.
 	day  = 24 * time.Hour
 	week = 7 * day
-	// secretFileMode is the mode of written files that hold secrets.
-	secretFileMode os.FileMode = 0o600
+	// minCIDRMask rejects 0 (unset) as a CIDR prefix length.
+	minCIDRMask = 1
+	// maxIPv4CIDRMask is the largest valid IPv4 CIDR prefix length.
+	maxIPv4CIDRMask = 32
+	// maxIPv6CIDRMask is the largest valid IPv6 CIDR prefix length.
+	maxIPv6CIDRMask = 128
 )
 
 // channels are the Flatcar release channels that flatcar-install and update_engine accept.
@@ -160,14 +161,16 @@ func validateConfig(
 	if machine == nil || machine.Hostname == "" || machine.Storage == nil || machine.Storage.Disk == "" {
 		return errors.New("flatcar.machine.hostname and storage.disk are required")
 	}
+	if machine.Storage.RootSizeGiB < 0 {
+		return errors.New("flatcar.machine.storage.rootSizeGiB must not be negative")
+	}
 	// the cluster is dual-stack, and k3s needs a node IP of each family
 	if machine.Network == nil || machine.Network.MAC == "" || machine.Network.IPv4 == "" ||
 		machine.Network.IPv6 == "" {
 		return errors.New("flatcar.machine.network.mac, ipv4 and ipv6 are required")
 	}
-	ipv4, ipv6 := networkConfig.IPv4, networkConfig.IPv6
-	if ipv4 == nil || ipv4.CIDRMask == 0 || ipv4.Gateway == "" || ipv6 == nil || ipv6.CIDRMask == 0 {
-		return errors.New("network.ipv4.cidrMask, ipv4.gateway and ipv6.cidrMask are required")
+	if errNet := validateNetworkConfig(networkConfig); errNet != nil {
+		return errNet
 	}
 
 	cluster := flatcarConfig.Cluster
@@ -175,10 +178,29 @@ func validateConfig(
 		!dualStack(cluster.Network.ServiceSubnets) {
 		return errors.New("flatcar.cluster.network.podSubnets and serviceSubnets need v4 and v6")
 	}
+	if cluster.TerminatedPodGCThreshold < 0 {
+		return errors.New("flatcar.cluster.terminatedPodGCThreshold must not be negative")
+	}
 	if ciliumConfig.PodSubnets == nil || ciliumConfig.PodSubnets.V4 == "" || ciliumConfig.PodSubnets.V6 == "" {
 		return errors.New("cilium.podSubnets needs v4 and v6")
 	}
 
+	return nil
+}
+
+// validateNetworkConfig checks that the IPv4 and IPv6 network settings are present and in range.
+// networkConfig: configuration for network.
+func validateNetworkConfig(networkConfig *network.Config) error {
+	ipv4, ipv6 := networkConfig.IPv4, networkConfig.IPv6
+	if ipv4 == nil || ipv4.Gateway == "" || ipv6 == nil {
+		return errors.New("network.ipv4, ipv4.gateway and network.ipv6 are required")
+	}
+	if ipv4.CIDRMask < minCIDRMask || ipv4.CIDRMask > maxIPv4CIDRMask {
+		return errors.New("network.ipv4.cidrMask must be between 1 and 32")
+	}
+	if ipv6.CIDRMask < minCIDRMask || ipv6.CIDRMask > maxIPv6CIDRMask {
+		return errors.New("network.ipv6.cidrMask must be between 1 and 128")
+	}
 	return nil
 }
 

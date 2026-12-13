@@ -19,8 +19,6 @@ import (
 const (
 	// kubeconfigScript waits for k3s and prints its kubeconfig; it runs on the node.
 	kubeconfigScript = "./assets/flatcar/kubeconfig.sh"
-	// nodeTimeout covers the manual install, a reset and the first boot of the node.
-	nodeTimeout = "60m"
 	// dialTimeoutSeconds is the timeout of a single SSH connection attempt.
 	dialTimeoutSeconds = 30
 	// refreshLayout formats the monthly refresh trigger: the client certificate of the kubeconfig is valid for 365 days

@@ -17,7 +17,7 @@ const (
 
 // Config defines configuration data for the Flatcar node and its k3s cluster.
 type Config struct {
-	// Channel is the Flatcar release channel to install from and update in.
+	// Channel is the Flatcar release channel to install from and update in. Defaults to "stable".
 	Channel string `yaml:"channel,omitempty"`
 	// AutoReset applies a changed node configuration by resetting the node with the new Ignition.
 	AutoReset bool `yaml:"autoReset,omitempty"`
@@ -39,9 +39,9 @@ func (c *Config) ReleaseChannel() string {
 
 // RebootWindowConfig defines when locksmithd may reboot the node, in the node's time zone (UTC).
 type RebootWindowConfig struct {
-	// Start is the start of the window, daily ("00:00") or weekly ("Sun 00:00").
+	// Start is the start of the window, daily ("00:00") or weekly ("Sun 00:00"). Defaults to "00:00".
 	Start string `yaml:"start,omitempty"`
-	// Length is the length of the window as a Go duration ("1h").
+	// Length is the length of the window as a Go duration ("1h"). Defaults to "1h".
 	Length string `yaml:"length,omitempty"`
 }
 
@@ -75,7 +75,7 @@ type MachineConfig struct {
 type MachineStorageConfig struct {
 	// Disk is the install disk; the same device is passed to flatcar-install.
 	Disk string `yaml:"disk,omitempty"`
-	// RootSizeGiB is the size of the ROOT partition; the DATA partition takes the rest of the disk.
+	// RootSizeGiB is the size of the ROOT partition in GiB; the DATA partition takes the rest of the disk. Defaults to 64.
 	RootSizeGiB int `yaml:"rootSizeGiB,omitempty"`
 }
 
@@ -102,7 +102,7 @@ type MachineNetworkConfig struct {
 type ClusterConfig struct {
 	// Network is the network configuration for the cluster.
 	Network *ClusterNetworkConfig `yaml:"network,omitempty"`
-	// TerminatedPodGCThreshold is the number of finished pods kept before the oldest are deleted.
+	// TerminatedPodGCThreshold is the number of finished pods kept before the oldest are deleted. Defaults to 100.
 	TerminatedPodGCThreshold int `yaml:"terminatedPodGCThreshold,omitempty"`
 }
 
