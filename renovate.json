@@ -1,54 +1,54 @@
 {
-    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "extends": [
-        "github>muhlba91/renovate-config",
-        "github>muhlba91/renovate-config:automerge(patch)",
-        "github>muhlba91/renovate-config:automerge(minor)",
-        "github>muhlba91/renovate-config:group-go",
-        "github>muhlba91/renovate-config:group-pulumi"
-    ],
-    "packageRules": [
-        {
-            "description": "k3s minor and major updates need a manual merge",
-            "matchPackageNames": [
-                "k3s-io/k3s"
-            ],
-            "matchUpdateTypes": [
-                "major",
-                "minor"
-            ],
-            "automerge": false
-        }
-    ],
-    "enabledManagers": [
-        "github-actions",
-        "pre-commit",
-        "gomod",
-        "custom.regex",
-        "mise"
-    ],
-    "customManagers": [
-        {
-            "description": "k3s version for all sites",
-            "customType": "regex",
-            "managerFilePatterns": [
-                "/(^|/)cluster-bootstrap/common/upgrades/versions\\.env$/"
-            ],
-            "matchStrings": [
-                "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>\\S+)\\s+[A-Z0-9_]+=(?<currentValue>\\S+)"
-            ],
-            "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
-        },
-        {
-            "description": "system-upgrade-controller release manifests",
-            "customType": "regex",
-            "managerFilePatterns": [
-                "/(^|/)cluster-bootstrap/common/upgrades/manifests/kustomization\\.yaml$/"
-            ],
-            "matchStrings": [
-                "https://github\\.com/(?<packageName>rancher/system-upgrade-controller)/releases/download/(?<currentValue>v[^/]+)/"
-            ],
-            "datasourceTemplate": "github-releases"
-        }
-    ]
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>muhlba91/renovate-config",
+    "github>muhlba91/renovate-config:automerge(patch)",
+    "github>muhlba91/renovate-config:automerge(minor)",
+    "github>muhlba91/renovate-config:group-go",
+    "github>muhlba91/renovate-config:group-pulumi"
+  ],
+  "packageRules": [
+    {
+      "description": "k3s minor and major updates need a manual merge",
+      "matchPackageNames": [
+        "k3s-io/k3s"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "automerge": false
+    }
+  ],
+  "enabledManagers": [
+    "github-actions",
+    "pre-commit",
+    "gomod",
+    "custom.regex",
+    "mise"
+  ],
+  "customManagers": [
+    {
+      "description": "k3s version for all sites",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)cluster-bootstrap/common/upgrades/versions\\.env$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>\\S+)\\s+[A-Z0-9_]+=(?<currentValue>\\S+)"
+      ],
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
+    },
+    {
+      "description": "system-upgrade-controller release manifests",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)cluster-bootstrap/common/upgrades/manifests/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "https://github\\.com/(?<packageName>rancher/system-upgrade-controller)/releases/download/(?<currentValue>v[^/]+)/"
+      ],
+      "datasourceTemplate": "github-releases"
+    }
+  ]
 }

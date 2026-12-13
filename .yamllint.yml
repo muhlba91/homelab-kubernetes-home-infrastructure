@@ -8,8 +8,9 @@ ignore:
   - .pre-commit-config.yaml
   - .golangci.yml
   - outputs/
+  - "*.bkp/"
+  - work/
   - cluster-bootstrap/**/flux-system/gotk-components.yaml
-  - .pre-commit-config.yaml
 
 rules:
   line-length:
