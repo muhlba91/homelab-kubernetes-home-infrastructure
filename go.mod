@@ -3,11 +3,11 @@ module github.com/muhlba91/homelab-kubernetes-home-infrastructure
 go 1.27.5
 
 require (
-	github.com/muhlba91/pulumi-shared-library v0.0.0-20261217065036-5c6ffdfd2e3f
+	github.com/muhlba91/pulumi-shared-library v0.0.0-20261217194146-0188b993b594
 	github.com/pulumi/pulumi-command/sdk v1.3.0
 	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.2
 	github.com/pulumi/pulumi/sdk/v3 v3.281.0
-	github.com/pulumiverse/pulumi-scaleway/sdk v1.64.0
+	github.com/pulumiverse/pulumi-scaleway/sdk v1.65.0
 	github.com/pulumiverse/pulumi-talos/sdk v0.8.1
 	github.com/rs/zerolog v1.35.1
 	gopkg.in/yaml.v3 v3.0.1
