@@ -127,18 +127,6 @@ config:
         token:
           password:
             secure: v1:ZZeRV2ITsrH3M6jt:Ln331QafXp9OQK4bnyWrHcCmM4/FCZKw6xYBqTr6pV62etKIiUauByxE+vqAku0L
-      agents-bot-opsbot-mcp-servers:
-        github:
-          password:
-            secure: v1:y+J210z6o0VdK9sP:Wuz0NnB4JdiAD9uPhtYl7HdMVhf2A2xTXq43G9BhGwA38HDzWLtxDKU5jOTnX+AwNJqmZ7Tkqog=
-      agents-bot-opsbot-providers:
-        litellm:
-          password:
-            secure: v1:qBJydRNrYK0jL/4v:1AGS5A8Uowvs/ELbDkIOja/E0lAiJfT6T0aMKb/Ks8ozcXTUvlUdjcE=
-      agents-bot-opsbot-channels:
-        discord:
-          password:
-            secure: v1:CphwUS0yxgC3FHxe:XkO4sVHXhOymSMTRyErzr23Fb9Fjp9rVriQfYsI6dCgQSFBpzqKhK6hpWydDvj7xBzPVABhWsQ1eLXWefYDhOzXrBZoxK+sR21dQsmQvMIC1RmYP8pGFGw==
       mealie-litellm:
         api-key:
           password:
