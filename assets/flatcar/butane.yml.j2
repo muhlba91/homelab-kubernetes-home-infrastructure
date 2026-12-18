@@ -213,6 +213,7 @@ storage:
           kubectl() { /opt/bin/k3s kubectl "$@"; }
           api_ready() { kubectl --request-timeout=5s get --raw=/readyz >/dev/null 2>&1; }
           mapped() { find /sys/bus/rbd/devices -mindepth 1 -maxdepth 1 2>/dev/null | wc -l; }
+          attached() { kubectl --request-timeout=5s get volumeattachments -o name 2>/dev/null | wc -l; }
           preparing() {
             busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
               org.freedesktop.login1.Manager PreparingForShutdown | grep -q true
@@ -256,22 +257,23 @@ storage:
           stop_uncordon
 
           echo "shutdown started, draining ${node}"
-          # the Rook pods keep running until systemd stops them, so the other pods can still unmount their volumes;
-          # 150s for the drain and 90s for the unmaps stay below logind's InhibitDelayMaxSec
+          # the Rook pods and CSI controllers keep running until systemd stops them, so the other pods can still unmount
+          # and detach their volumes; 150s for the drain and 90s for the detaches stay below logind's InhibitDelayMaxSec
           drain_rc=0
-          kubectl drain "${node}" --pod-selector='!rook_cluster' --ignore-daemonsets --delete-emptydir-data \
+          csi='rook-ceph.rbd.csi.ceph.com-ctrlplugin,rook-ceph.cephfs.csi.ceph.com-ctrlplugin'
+          kubectl drain "${node}" --pod-selector="!rook_cluster,app notin (${csi})" --ignore-daemonsets --delete-emptydir-data \
             --force --disable-eviction --timeout=150s || drain_rc=$?
           if [ "${drain_rc}" -ne 0 ]; then
             echo "drain exited with ${drain_rc}" >&2
           fi
-          # skip waiting if nothing is mapped or the API is down (nothing could be evicted)
-          if [ "$(mapped)" -gt 0 ] && { [ "${drain_rc}" -eq 0 ] || api_ready; }; then
+          # skip waiting if the API is down (nothing could be evicted)
+          if [ "${drain_rc}" -eq 0 ] || api_ready; then
             for _ in $(seq 45); do
-              [ "$(mapped)" -eq 0 ] && break
+              [ "$(mapped)" -eq 0 ] && [ "$(attached)" -eq 0 ] && break
               sleep 2
             done
           fi
-          echo "drained ${node}, mapped RBD devices: $(mapped)"
+          echo "drained ${node}, mapped RBD devices: $(mapped), volume attachments: $(attached)"
 systemd:
   units:
     # mounted after switch-root, not by Ignition: Flatcar's initrd keeps the symlink that makes /etc writable in ROOT's /var
