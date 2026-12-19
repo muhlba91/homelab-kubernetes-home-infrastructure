@@ -1,6 +1,11 @@
 ---
 rollOutCiliumPods: true
 
+# must match the Flux values in the applications repository
+cluster:
+  name: {{ .environment }}
+  id: 1
+
 ipam:
   mode: cluster-pool
   operator:

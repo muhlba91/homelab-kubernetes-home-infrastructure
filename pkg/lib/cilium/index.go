@@ -23,7 +23,8 @@ func DeployCilium(
 	pulumiOptions ...pulumi.ResourceOption,
 ) error {
 	rendered, errRender := template.Render("./assets/helm/cilium.yml.j2", map[string]any{
-		"network": ciliumConfig,
+		"network":     ciliumConfig,
+		"environment": config.Environment,
 	})
 	if errRender != nil {
 		log.Error().Err(errRender).Msg("[cilium] failed to render values file")
