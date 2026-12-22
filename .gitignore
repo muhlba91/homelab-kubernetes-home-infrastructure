@@ -210,6 +210,7 @@ dist
 
 local.env
 covprofile
+coverage.html
 outputs/
 export.json
 *.bkp
