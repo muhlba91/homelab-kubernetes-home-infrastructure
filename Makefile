@@ -1,7 +1,5 @@
 TESTPARALLELISM := 8
 
-WORKING_DIR := $(shell pwd)
-
 .PHONY: lint
 lint::
 	golangci-lint run -c .golangci.yml

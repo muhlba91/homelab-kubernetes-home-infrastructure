@@ -22,13 +22,6 @@ repos:
         ]
       - id: detect-private-key
       - id: end-of-file-fixer
-#      - id: no-commit-to-branch
-#        args: [
-#            "--branch",
-#            "main",
-#            "--branch",
-#            "next"
-#        ]
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
@@ -55,4 +48,4 @@ repos:
         entry: mise exec -- rumdl check
         language: system
         types: [markdown]
-        exclude: ^(LICENSE|README)\.md$
+        exclude: ^LICENSE\.md$

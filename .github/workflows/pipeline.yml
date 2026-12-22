@@ -41,7 +41,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # Go comes from mise; setup-go only restores the module cache.
+      # Go comes from mise; setup-go only restores the module cache
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
 
       - uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
@@ -77,13 +77,13 @@ jobs:
           workload_identity_provider: ${{ env.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GOOGLE_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
-      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ env.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ env.TS_OAUTH_SECRET }}
           tags: tag:github-actions
 
-      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7
+      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: preview
           stack-name: ${{ matrix.site }}
@@ -119,7 +119,7 @@ jobs:
         with:
           cache: false
 
-      # Go comes from mise; setup-go only restores the module cache.
+      # Go comes from mise; setup-go only restores the module cache
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
 
       - uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
@@ -155,13 +155,13 @@ jobs:
           workload_identity_provider: ${{ env.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GOOGLE_WORKLOAD_IDENTITY_SERVICE_ACCOUNT }}
 
-      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ env.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ env.TS_OAUTH_SECRET }}
           tags: tag:github-actions
 
-      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7
+      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: up
           refresh: true
@@ -181,7 +181,7 @@ jobs:
             --personal \
             --interval 5m \
             --author-name "github-actions[bot]" \
-            --author-email "${{ github.action }}+github-actions[bot]@users.noreply.github.com"
+            --author-email "41898282+github-actions[bot]@users.noreply.github.com"
         env:
           GITHUB_TOKEN: "${{ env.GH_PAT_TOKEN }}"
           KUBECONFIG: "outputs/${{ matrix.site }}/admin.conf"
