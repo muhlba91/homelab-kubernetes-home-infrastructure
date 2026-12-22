@@ -11,10 +11,10 @@ import (
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/config"
 )
 
-// WriteAndUpload writes the given content to a file and uploads it to Google Cloud Storage.
+// WriteAndUpload writes the given content to a file and uploads it to Scaleway Object Storage.
 // ctx: The Pulumi context.
 // name: The name of the file to be created and uploaded.
-// content: The content to be written to the file, provided as a Pulumi StringOutput.
+// content: The content to be written to the file, provided as a Pulumi StringInput.
 // permissions: The file permissions to be set on the local file.
 func WriteAndUpload(
 	ctx *pulumi.Context,

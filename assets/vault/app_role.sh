@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-# RUN BEFORE EXECUTING:
-# vault login
+# run before executing: vault login
+# note: each run mints a new non-expiring secret-id per cluster without revoking older ones
 
 # list of cluster names to provision
 CLUSTERS="home-cluster hochschule-burgenland-cluster"
@@ -10,7 +10,7 @@ CLUSTERS="home-cluster hochschule-burgenland-cluster"
 for cluster in $CLUSTERS; do
     role_name="kubernetes-${cluster}-external-secrets"
 
-    echo "=== Setting up ${role_name} ==="
+    echo "setting up ${role_name}"
 
     # create a policy for the role
     vault policy write "${role_name}" -<<EOF

@@ -10,9 +10,9 @@ type Config struct {
 //
 //nolint:revive // this is intentional naming
 type PasswordConfig struct {
-	// Length is the length of the password.
+	// Length is the length of the password. Defaults to 16.
 	Length *int `yaml:"length,omitempty"`
-	// Special indicates if special characters should be used.
+	// Special indicates if special characters should be used. Defaults to true.
 	Special *bool `yaml:"special,omitempty"`
 	// Password is the password value.
 	Password *string `yaml:"password,omitempty"`

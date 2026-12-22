@@ -18,10 +18,15 @@ func CreateResources(
 	gatesConfig *gates.Config,
 	googleConfig *google.Config,
 	provider *kubernetes.Provider,
-) {
-	if gatesConfig.Flux && provider != nil {
-		serviceAccountKey := createFluxServiceAccount(ctx, googleConfig)
-
-		deploySecrets(ctx, serviceAccountKey, provider)
+) error {
+	if !gatesConfig.Flux || provider == nil {
+		return nil
 	}
+
+	serviceAccountKey, errAccount := createFluxServiceAccount(ctx, googleConfig)
+	if errAccount != nil {
+		return errAccount
+	}
+
+	return deploySecrets(ctx, serviceAccountKey, provider)
 }

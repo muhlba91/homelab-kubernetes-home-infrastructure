@@ -1,3 +1,4 @@
+---
 name: home_cluster-infrastructure-proxmox
 description: "Homelab: Kubernetes Home Cluster - Infrastructure"
 runtime: go

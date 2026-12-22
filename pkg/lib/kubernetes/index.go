@@ -4,10 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rs/zerolog/log"
-
 	"github.com/pulumi/pulumi-kubernetes/sdk/v4/go/kubernetes"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+	"github.com/rs/zerolog/log"
 
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/config"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/cluster"
@@ -28,17 +27,23 @@ func RetrieveProvider(
 	}
 
 	if clusterIntegrationConfig != nil && clusterIntegrationConfig.Kubeconfig != "" {
-		provider, err := kubernetes.NewProvider(
+		kubeconfig, ok := pulumi.ToSecret(pulumi.String(clusterIntegrationConfig.Kubeconfig)).(pulumi.StringOutput)
+		if !ok {
+			errSecret := errors.New("failed to mark kubeconfig as secret")
+			log.Error().Err(errSecret).Msg("[kubernetes] unexpected kubeconfig secret output type")
+			return nil, errSecret
+		}
+		provider, errProvider := kubernetes.NewProvider(
 			ctx,
 			fmt.Sprintf("%s-cluster-integration", config.GlobalName),
 			&kubernetes.ProviderArgs{
-				Kubeconfig: pulumi.String(clusterIntegrationConfig.Kubeconfig),
+				Kubeconfig: kubeconfig,
 			},
 		)
-		if err != nil {
-			log.Error().Err(err).Msg("[kubernetes] failed to create provider from cluster integration config")
+		if errProvider != nil {
+			log.Error().Err(errProvider).Msg("[kubernetes] failed to create provider from cluster integration config")
 		}
-		return provider, err
+		return provider, errProvider
 	}
 
 	err := errors.New(

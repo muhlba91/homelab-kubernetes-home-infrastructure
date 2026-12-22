@@ -12,8 +12,6 @@ type Config struct {
 	Flux bool `yaml:"flux,omitempty"`
 	// Nvidia indicates if Nvidia is enabled.
 	Nvidia bool `yaml:"nvidia,omitempty"`
-	// CoralTPU indicates if Coral TPU is enabled.
-	CoralTPU bool `yaml:"coralTpu,omitempty"`
 	// Cluster indicates if the cluster is enabled.
 	Cluster bool `yaml:"cluster,omitempty"`
 }
