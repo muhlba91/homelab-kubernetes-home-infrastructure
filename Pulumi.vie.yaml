@@ -91,13 +91,6 @@ config:
       home-assistant-emqx:
         password:
           length: 20
-      qdrant-zoocode:
-        api-key:
-          length: 32
-          special: false
-        read-only-api-key:
-          length: 32
-          special: false
       librechat-mongodb-user:
         password: {password: {secure: 'v1:5/g/nvri0C4o3VXb:XxetMNcMFWXYIRk46AJzwbisGBTrVyQa7rS/h4OgYxU='}}
       omada-controller-mongodb-user:
