@@ -8,8 +8,6 @@ type Config struct {
 
 // BucketConfig defines configuration data for an S3 bucket.
 //
-// Attention: currently only one bucket is supported!
-//
 //nolint:revive // this is intentional naming
 type BucketConfig struct {
 	// VaultPath is the path to the secret in Vault.
@@ -17,7 +15,7 @@ type BucketConfig struct {
 	// DefaultName is the default name of the bucket.
 	DefaultName *string `yaml:"defaultName,omitempty"`
 	// CORS is the CORS configuration for the bucket.
-	CORS *CorsConfig `yaml:"cors,omitempty"`
+	CORS *CORSConfig `yaml:"cors,omitempty"`
 	// DefaultBucket indicates if this is the default bucket.
 	DefaultBucket *bool `yaml:"defaultBucket,omitempty"`
 	// MainBucket indicates if this is the main bucket.
@@ -26,9 +24,9 @@ type BucketConfig struct {
 	BackupBucket *bool `yaml:"backupBucket,omitempty"`
 }
 
-// CorsConfig defines CORS configuration data for an S3 bucket.
-type CorsConfig struct {
-	// MaxAgeSeconds is the maximum age of the CORS preflight request.
+// CORSConfig defines CORS configuration data for an S3 bucket.
+type CORSConfig struct {
+	// MaxAgeSeconds is the maximum age of the CORS preflight request in seconds.
 	MaxAgeSeconds *int `yaml:"maxAgeSeconds,omitempty"`
 	// Method is the list of allowed HTTP methods.
 	Method []string `yaml:"method,omitempty"`

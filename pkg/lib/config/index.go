@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
@@ -10,13 +11,13 @@ import (
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/bucket"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/cilium"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/clusterintegration"
+	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/flatcar"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/gates"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/google"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/network"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/password"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/scaleway"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/secretstores"
-	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/talos"
 )
 
 //nolint:gochecknoglobals // global configuration is acceptable here
@@ -25,8 +26,6 @@ var (
 	Environment string
 	// GlobalName is a constant name used across resources.
 	GlobalName = "home"
-	// GCPDefaultRegion is the default GCP region for deployments.
-	GCPDefaultRegion = "europe-west4"
 	// ScalewayDefaultRegion is the default Scaleway region for deployments.
 	ScalewayDefaultRegion = "fr-par"
 	// BucketPath is the path within the buckets for this project.
@@ -45,7 +44,7 @@ func LoadConfig(
 	*gates.Config,
 	*google.Config,
 	*scaleway.Config,
-	*talos.Config,
+	*flatcar.Config,
 	*cilium.Config,
 	*clusterintegration.Config,
 	*network.Config,
@@ -71,16 +70,16 @@ func LoadConfig(
 	var scalewayConfig scaleway.Config
 	cfg.RequireObject("scaleway", &scalewayConfig)
 
-	var talosConfig talos.Config
-	cfg.RequireObject("talos", &talosConfig)
+	var flatcarConfig flatcar.Config
+	cfg.RequireObject("flatcar", &flatcarConfig)
 
 	var ciliumConfig cilium.Config
 	cfg.RequireObject("cilium", &ciliumConfig)
 
 	var clusterIntegrationConfig clusterintegration.Config
-	ciErr := cfg.GetObject("clusterIntegration", &clusterIntegrationConfig)
-	if ciErr != nil {
-		log.Error().Err(ciErr).Msg("[config] failed to get optional clusterIntegration config")
+	if errCI := cfg.GetObject("clusterIntegration", &clusterIntegrationConfig); errCI != nil {
+		log.Error().Err(errCI).Msg("[config] failed to get optional clusterIntegration config")
+		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, errCI
 	}
 
 	var networkConfig network.Config
@@ -88,23 +87,28 @@ func LoadConfig(
 
 	var secretStoresConfig secretstores.Config
 	cfg.RequireObject("secretStores", &secretStoresConfig)
+	if secretStoresConfig.Vault && secretStoresConfig.VaultMount == "" {
+		errVault := errors.New("secretStores.vaultMount is required when secretStores.vault is true")
+		log.Error().Err(errVault).Msg("[config] invalid secretStores config")
+		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, errVault
+	}
 
 	var bucketsConfig bucket.Config
-	bErr := cfg.GetObject("buckets", &bucketsConfig)
-	if bErr != nil {
-		log.Error().Err(bErr).Msg("[config] failed to get optional buckets config")
+	if errBuckets := cfg.GetObject("buckets", &bucketsConfig); errBuckets != nil {
+		log.Error().Err(errBuckets).Msg("[config] failed to get optional buckets config")
+		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, errBuckets
 	}
 
 	var passwordsConfig password.Config
-	pErr := cfg.GetObject("passwords", &passwordsConfig)
-	if pErr != nil {
-		log.Error().Err(pErr).Msg("[config] failed to get optional passwords config")
+	if errPasswords := cfg.GetObject("passwords", &passwordsConfig); errPasswords != nil {
+		log.Error().Err(errPasswords).Msg("[config] failed to get optional passwords config")
+		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, errPasswords
 	}
 
 	return &gatesConfig,
 		&googleConfig,
 		&scalewayConfig,
-		&talosConfig,
+		&flatcarConfig,
 		&ciliumConfig,
 		&clusterIntegrationConfig,
 		&networkConfig,

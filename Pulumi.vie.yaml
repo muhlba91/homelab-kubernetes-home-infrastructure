@@ -21,7 +21,6 @@ config:
     ipv6:
       cidrMask: 64
       enabled: true
-      gateway: 2a01:aea0:dd3:25a::1
     nameservers:
       - 10.0.0.1
       - 1.1.1.1
@@ -30,26 +29,24 @@ config:
   home_cluster-infrastructure-proxmox:secretStores:
     vault: true
     vaultMount: kubernetes-home-cluster
-  home_cluster-infrastructure-proxmox:talos:
+  home_cluster-infrastructure-proxmox:flatcar:
+    channel: beta
+    machine:
+      hostname: home-cluster-001
+      network:
+        ipv4: 10.0.50.1
+        ipv6: 2a01:aea0:dd3:25a:1000:1:1:1
+        mac: "e4:1d:98:8e:08:08"
+      storage:
+        disk: /dev/disk/by-id/nvme-WD_BLACK_SN850X_2000GB_24129H4A3G03
     cluster:
-      installImageHash: bdf3fdcf33210292e338259ae2df5b3a32ca0933668393d5b7855c7d994a2a21
-      revision: rev2
-      vip: 10.0.70.1
       network:
         podSubnets:
           v4: 10.244.0.0/16
-          v6: fc00:db8:10::/56
+          v6: fdb9:4fc:8c6d:1000::/56
         serviceSubnets:
-          v4: 10.105.0.0/16
-          v6: fc00:db8:105::/112
-    machine:
-      disk: /dev/nvme0n1
-      hostname: home-cluster-001
-      network:
-        ip:
-          v4: 10.0.50.1
-          v6: 2a01:aea0:dd3:25a:1000:1:1:1
-        mac: "e4:1d:98:8e:08:08"
+          v4: 10.150.128.0/19
+          v6: fdb9:4fc:8c6d:102::/108
   home_cluster-infrastructure-proxmox:gates:
     homeAssistant: true
     externalDns: true
@@ -57,11 +54,10 @@ config:
     cluster: true
     flux: true
     nvidia: true
-    coralTpu: false
   home_cluster-infrastructure-proxmox:cilium:
     podSubnets:
-      v4: 10.101.0.0/16
-      v6: fc00:db8:101::/112
+      v4: 10.150.0.0/17
+      v6: fdb9:4fc:8c6d:101::/96
   home_cluster-infrastructure-proxmox:buckets:
     scaleway:
       cloudnative-pg:
@@ -394,5 +390,4 @@ config:
             secure: v1:CP/z7jMWhLRfoua1:5DbA6N5akoAeJ3wCmvANrUyQsbksWLfu79f+9ybhCdfOMwmkCbCnlMYGiwGDpAAq
   home_cluster-infrastructure-proxmox:scaleway:
     project: b47e1b1d-8201-4e51-9ce0-9d39678751a6
-    dnsProject: bc87ca3f-e096-46cc-b849-fef5cb361511
     organizationId: 2535e3b0-5c19-476b-8c0b-8a2a5bfac7c3

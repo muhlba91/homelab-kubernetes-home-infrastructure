@@ -4,12 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/rs/zerolog/log"
-
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/google/iam/role"
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/vault/secret"
 	slServiceAccount "github.com/muhlba91/pulumi-shared-library/pkg/util/google/native/iam/serviceaccount"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+	"github.com/rs/zerolog/log"
 
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/config"
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/google/serviceaccount"
@@ -28,9 +27,9 @@ func CreateResources(
 	gatesConfig *gates.Config,
 	googleConfig *google.Config,
 	secretStoresConfig *secretstores.Config,
-) {
+) error {
 	if !gatesConfig.CertManager {
-		return
+		return nil
 	}
 
 	name := fmt.Sprintf("cert-manager-%s-%s", config.GlobalName, config.Environment)
@@ -48,28 +47,32 @@ func CreateResources(
 	})
 	if err != nil {
 		log.Error().Err(err).Msg("[certmanager] failed to create service account user")
+		return err
 	}
 
-	iam.ServiceAccount.Email.ApplyT(func(email string) any {
-		_, errMember := role.CreateMember(ctx, truncatedName, &role.MemberOptions{
-			Member:  pulumi.Sprintf("serviceAccount:%s", email),
-			Roles:   roles,
-			Project: pulumi.String(googleConfig.DNSProject),
-		})
-		if errMember != nil {
-			log.Error().Err(errMember).Msg("[certmanager] failed to create role member")
-		}
-		return nil
+	_, errMember := role.CreateMember(ctx, truncatedName, &role.MemberOptions{
+		Member:  pulumi.Sprintf("serviceAccount:%s", iam.ServiceAccount.Email),
+		Roles:   roles,
+		Project: pulumi.String(googleConfig.DNSProject),
 	})
+	if errMember != nil {
+		log.Error().Err(errMember).Msg("[certmanager] failed to create role member")
+		return errMember
+	}
 
-	vaultValue, _ := iam.Key.PrivateKey.ApplyT(func(key string) string {
+	if !secretStoresConfig.Vault {
+		return nil
+	}
+
+	vaultValue, _ := iam.Key.PrivateKey.ApplyT(func(key string) (string, error) {
 		data, errMarshal := json.Marshal(map[string]string{
 			"credentials": key,
 		})
 		if errMarshal != nil {
 			log.Error().Err(errMarshal).Msg("[certmanager][vault] failed to marshal credentials")
+			return "", errMarshal
 		}
-		return string(data)
+		return string(data), nil
 	}).(pulumi.StringOutput)
 
 	_, errVault := secret.Create(ctx, &secret.CreateOptions{
@@ -79,5 +82,8 @@ func CreateResources(
 	})
 	if errVault != nil {
 		log.Error().Err(errVault).Msg("[certmanager][vault] failed to create secret")
+		return errVault
 	}
+
+	return nil
 }

@@ -19,7 +19,6 @@ config:
     ipv6:
       cidrMask: 80
       enabled: true
-      gateway: 2a01:4f8:121:14e2:100::1
     nameservers:
       - 10.100.0.1
       - 1.1.1.1
@@ -28,26 +27,23 @@ config:
   home_cluster-infrastructure-proxmox:secretStores:
     vault: true
     vaultMount: kubernetes-hochschule-burgenland-cluster
-  home_cluster-infrastructure-proxmox:talos:
+  home_cluster-infrastructure-proxmox:flatcar:
+    machine:
+      hostname: hochschule-burgenland-cluster-001
+      network:
+        ipv4: 10.100.50.1
+        ipv6: 2a01:4f8:121:14e2:100:1:1:1
+        mac: "bc:24:11:fb:c4:df"
+      storage:
+        disk: /dev/sda
     cluster:
-      installImageHash: 1dcb7af7c311b0fbf96e3bb121f9998761f55b9d0ba946f0e1666376b4eea0ba
-      revision: rev1
-      vip: 10.100.70.1
       network:
         podSubnets:
           v4: 10.245.0.0/16
-          v6: fc00:db8:20::/56
+          v6: fdd7:6a30:72a4:1000::/56
         serviceSubnets:
-          v4: 10.106.0.0/16
-          v6: fc00:db8:106::/112
-    machine:
-      disk: /dev/sda
-      hostname: hochschule-burgenland-cluster-001
-      network:
-        ip:
-          v4: 10.100.50.1
-          v6: 2a01:4f8:121:14e2:100:1:1:1
-        mac: bc:24:11:fb:c4:df
+          v4: 10.151.128.0/19
+          v6: fdd7:6a30:72a4:102::/108
   home_cluster-infrastructure-proxmox:gates:
     homeAssistant: false
     externalDns: true
@@ -55,14 +51,12 @@ config:
     cluster: true
     flux: true
     nvidia: false
-    coralTpu: false
   home_cluster-infrastructure-proxmox:cilium:
     podSubnets:
-      v4: 10.102.0.0/16
-      v6: fc00:db8:102::/112
+      v4: 10.151.0.0/17
+      v6: fdd7:6a30:72a4:101::/96
   home_cluster-infrastructure-proxmox:scaleway:
     project: b47e1b1d-8201-4e51-9ce0-9d39678751a6
-    dnsProject: bc87ca3f-e096-46cc-b849-fef5cb361511
     organizationId: 2535e3b0-5c19-476b-8c0b-8a2a5bfac7c3
   home_cluster-infrastructure-proxmox:passwords:
     data:

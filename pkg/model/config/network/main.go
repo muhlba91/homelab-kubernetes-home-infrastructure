@@ -12,7 +12,7 @@ type Config struct {
 	IPv6 *IPConfig `yaml:"ipv6,omitempty"`
 }
 
-// IPConfig defines IPv network configuration.
+// IPConfig defines IP network configuration.
 type IPConfig struct {
 	// Enabled indicates if the network is enabled.
 	Enabled bool `yaml:"enabled,omitempty"`

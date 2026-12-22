@@ -1,0 +1,381 @@
+---
+variant: flatcar
+version: 1.1.0
+passwd:
+  users:
+    - name: core
+      ssh_authorized_keys:
+{{- range .sshKeys }}
+        - {{ . }}
+{{- end }}
+kernel_arguments:
+  should_exist:
+    - intel_iommu=on
+    - iommu=pt
+storage:
+  # DATA holds /var, so a reset wipes only ROOT
+  disks:
+    - device: {{ .flatcar.Machine.Storage.Disk }}
+      wipe_table: false
+      partitions:
+        - number: 9
+          label: ROOT
+          size_mib: {{ .flatcar.Machine.Storage.RootSizeMiB }}
+          resize: true
+        - number: 10
+          label: DATA
+          size_mib: 0
+  filesystems:
+    - device: /dev/disk/by-partlabel/DATA
+      format: ext4
+      label: DATA
+      wipe_filesystem: false
+  files:
+    - path: /etc/hostname
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: {{ .flatcar.Machine.Hostname }}
+    - path: /etc/systemd/network/00-wan0.network
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          [Match]
+          MACAddress={{ .flatcar.Machine.Network.MAC }}
+
+          [Network]
+          Address={{ .flatcar.Machine.Network.IPv4 }}/{{ .network.IPv4.CIDRMask }}
+          Address={{ .flatcar.Machine.Network.IPv6 }}/{{ .network.IPv6.CIDRMask }}
+          Gateway={{ .network.IPv4.Gateway }}
+          Domains={{ .network.Domain }}
+          IPv6AcceptRA=yes
+{{- range .network.Nameservers }}
+          DNS={{ . }}
+{{- end }}
+    - path: /etc/ssh/sshd_config.d/10-access.conf
+      mode: 0600
+      overwrite: true
+      contents:
+        inline: |
+          AllowUsers core
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          HostKey /etc/ssh/ssh_host_ed25519_key
+    - path: /etc/ssh/ssh_host_ed25519_key
+      mode: 0600
+      overwrite: true
+      contents:
+        inline: {{ printf "%q" .sshHostKey.Private }}
+    - path: /etc/ssh/ssh_host_ed25519_key.pub
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: {{ .sshHostKey.Public }}
+    # replaces Flatcar's DHCP-on-every-interface default
+    - path: /etc/systemd/network/zz-default.network
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          [Match]
+          Name=*
+
+          [Link]
+          Unmanaged=yes
+    - path: /etc/systemd/journald.conf.d/10-size.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          [Journal]
+          SystemMaxUse=2G
+    # compared by the automatic reset; the hash leaves out the k3s release
+    - path: /etc/flatcar/config-hash
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: "{{ .configHash }}"
+    # locksmithd reboots into a downloaded update inside the window; k3s-drain drains the node first
+    - path: /etc/flatcar/update.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          GROUP={{ .flatcar.ReleaseChannel }}
+          REBOOT_STRATEGY=reboot
+          LOCKSMITHD_REBOOT_WINDOW_START="{{ .flatcar.RebootWindowStart }}"
+          LOCKSMITHD_REBOOT_WINDOW_LENGTH="{{ .flatcar.RebootWindowLength }}"
+{{- if .gates.Nvidia }}
+    - path: /etc/flatcar/enabled-sysext.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          nvidia-drivers-570-open
+    # Talos loaded all four; the sysext loads only the first ones on demand
+    - path: /etc/modules-load.d/nvidia.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          nvidia
+          nvidia_uvm
+          nvidia_modeset
+          nvidia_drm
+{{- end }}
+    - path: /etc/sysctl.d/90-kubernetes.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          net.core.bpf_jit_harden=1
+          vm.max_map_count=131060
+          fs.inotify.max_user_instances=8192
+          fs.inotify.max_user_watches=1048576
+    - path: /etc/modules-load.d/kubernetes.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          binfmt_misc
+          btrfs
+          usbserial
+          vfio_pci
+          vfio_iommu_type1
+          dm_multipath
+          dm_round_robin
+    - path: /etc/multipath.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          defaults {
+              user_friendly_names yes
+              find_multipaths yes
+              path_selector "round-robin 0"
+          }
+    # logind caps the shutdown inhibitor delay; k3s-drain holds the shutdown at most this long
+    - path: /etc/systemd/logind.conf.d/10-inhibit-delay.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          [Login]
+          InhibitDelayMaxSec=270
+    - path: /opt/bin/k3s
+      mode: 0755
+      overwrite: true
+      contents:
+        source: {{ .k3s.URL }}
+        verification:
+          hash: sha256-{{ .k3s.SHA256 }}
+    - path: /etc/rancher/k3s/config.yaml
+      mode: 0600
+      overwrite: true
+      contents:
+        inline: |
+          cluster-init: true
+          token: {{ .k3s.Token }}
+          # a dual-stack cluster needs both node IPs; everything else stays on IPv4
+          node-ip: {{ .flatcar.Machine.Network.IPv4 }},{{ .flatcar.Machine.Network.IPv6 }}
+          advertise-address: {{ .flatcar.Machine.Network.IPv4 }}
+          tls-san:
+            - {{ .flatcar.Machine.Network.IPv4 }}
+          cluster-cidr: {{ .flatcar.Cluster.Network.PodSubnets.V4 }},{{ .flatcar.Cluster.Network.PodSubnets.V6 }}
+          service-cidr: {{ .flatcar.Cluster.Network.ServiceSubnets.V4 }},{{ .flatcar.Cluster.Network.ServiceSubnets.V6 }}
+          flannel-backend: none
+          disable-network-policy: true
+          disable-kube-proxy: true
+          # Flux installs the Gateway API CRDs, the GPU operator its runtime class; the rest is unused
+          disable:
+            - traefik
+            - servicelb
+            - local-storage
+            - metrics-server
+            - gateway-api-crd
+            - runtimes
+          # Flux runs all Helm releases
+          disable-helm-controller: true
+          secrets-encryption: true
+          etcd-expose-metrics: true
+          kube-controller-manager-arg:
+            - bind-address=0.0.0.0
+            # every reboot leaves failed pods behind, and the default keeps 12500
+            - terminated-pod-gc-threshold={{ .flatcar.Cluster.PodGCThreshold }}
+          kube-scheduler-arg:
+            - bind-address=0.0.0.0
+          kubelet-arg:
+            - max-pods=250
+            - rotate-server-certificates=true
+            - seccomp-default=true
+    # k3s-drain.service runs it under a logind delay lock, which reboots and poweroffs through logind wait for
+    - path: /opt/bin/k3s-drain
+      mode: 0755
+      overwrite: true
+      contents:
+        inline: |
+          #!/bin/sh
+          # drains the node when a shutdown starts, so Ceph stops only after every RBD volume is unmapped
+          set -eu
+
+          kubectl() { /opt/bin/k3s kubectl "$@"; }
+          api_ready() { kubectl --request-timeout=5s get --raw=/readyz >/dev/null 2>&1; }
+          mapped() { find /sys/bus/rbd/devices -mindepth 1 -maxdepth 1 2>/dev/null | wc -l; }
+          attached() { kubectl --request-timeout=5s get volumeattachments -o name 2>/dev/null | wc -l; }
+          preparing() {
+            busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+              org.freedesktop.login1.Manager PreparingForShutdown | grep -q true
+          }
+          stop_uncordon() {
+            # sentinel guards against killing a reused PID after uncordon exited
+            if [ -n "${uncordon:-}" ] && [ ! -f "${uncordoned}" ]; then
+              kill "${uncordon}" 2>/dev/null || true
+            fi
+            uncordon=
+          }
+          cleanup() {
+            stop_uncordon
+            # unquoted: monitor may be unset if the script exits early
+            kill ${monitor:-} 2>/dev/null || true
+            rm -f "${fifo}" "${uncordoned}"
+          }
+          node=$(hostname)
+          fifo=/run/k3s-drain.fifo
+          uncordoned=/run/k3s-drain.uncordoned
+          rm -f "${fifo}" "${uncordoned}"
+          mkfifo "${fifo}"
+          trap cleanup EXIT
+
+          # parent holds only the read end so a busctl exit sends EOF to grep;
+          # set -e then exits non-zero and systemd restarts the unit
+          busctl monitor --json=short \
+            --match "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'" >"${fifo}" &
+          monitor=$!
+          exec 3<"${fifo}"
+
+          # the drain of the previous shutdown left the node cordoned
+          (until kubectl --request-timeout=5s uncordon "${node}" >/dev/null 2>&1; do sleep 10; done
+            : >"${uncordoned}") &
+          uncordon=$!
+
+          # a shutdown that started before the monitor subscribed is seen by the property
+          if ! preparing; then
+            grep -q -m1 'PrepareForShutdown.*"data":\[true\]' <&3
+          fi
+          stop_uncordon
+
+          echo "shutdown started, draining ${node}"
+          # the Rook pods and CSI controllers keep running until systemd stops them, so the other pods can still unmount
+          # and detach their volumes; 150s for the drain and 90s for the detaches stay below logind's InhibitDelayMaxSec
+          drain_rc=0
+          csi='rook-ceph.rbd.csi.ceph.com-ctrlplugin,rook-ceph.cephfs.csi.ceph.com-ctrlplugin'
+          kubectl drain "${node}" --pod-selector="!rook_cluster,app notin (${csi})" --ignore-daemonsets --delete-emptydir-data \
+            --force --disable-eviction --timeout=150s || drain_rc=$?
+          if [ "${drain_rc}" -ne 0 ]; then
+            echo "drain exited with ${drain_rc}" >&2
+          fi
+          # skip waiting if the API is down (nothing could be evicted)
+          if [ "${drain_rc}" -eq 0 ] || api_ready; then
+            for _ in $(seq 45); do
+              [ "$(mapped)" -eq 0 ] && [ "$(attached)" -eq 0 ] && break
+              sleep 2
+            done
+          fi
+          echo "drained ${node}, mapped RBD devices: $(mapped), volume attachments: $(attached)"
+systemd:
+  units:
+    # mounted after switch-root, not by Ignition: Flatcar's initrd keeps the symlink that makes /etc writable in ROOT's /var
+    - name: var.mount
+      enabled: true
+      contents: |
+        [Unit]
+        Description=DATA partition
+        Requires=systemd-fsck@dev-disk-by\x2dpartlabel-DATA.service
+        After=systemd-fsck@dev-disk-by\x2dpartlabel-DATA.service
+
+        [Mount]
+        What=/dev/disk/by-partlabel/DATA
+        Where=/var
+        Type=ext4
+
+        [Install]
+        RequiredBy=local-fs.target
+    # Ignition grows the ROOT partition, so Flatcar's extend-filesystems skips the filesystem
+    - name: resize-root.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Grow the ROOT filesystem to its partition
+        After=local-fs.target extend-filesystems.service
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/sbin/resize2fs /dev/disk/by-partlabel/ROOT
+
+        [Install]
+        WantedBy=multi-user.target
+    # replaces kubelet graceful shutdown: drains the node before systemd stops k3s and the Ceph pods
+    - name: k3s-drain.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Drain the node before shutdown
+        After=k3s.service
+
+        [Service]
+        ExecStart=/usr/bin/systemd-inhibit --what=shutdown --mode=delay --who=k3s-drain "--why=drain before shutdown" /opt/bin/k3s-drain
+        # a failure before a shutdown, such as busctl at boot, must not leave the node without the lock;
+        # no restart after a drain, which would take the lock again
+        Restart=on-failure
+        RestartSec=5
+
+        [Install]
+        WantedBy=multi-user.target
+    # k3s runs its own containerd
+    - name: docker.socket
+      mask: true
+    - name: docker.service
+      mask: true
+    - name: containerd.service
+      mask: true
+    # Google Cloud only; fails everywhere else
+    - name: google-oslogin-cache.timer
+      mask: true
+    - name: google-oslogin-cache.service
+      mask: true
+    - name: sshd.socket
+      dropins:
+        - name: 10-listen.conf
+          contents: |
+            [Socket]
+            ListenStream=
+            ListenStream={{ .flatcar.Machine.Network.IPv4 }}:22
+            FreeBind=true
+    - name: k3s.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=k3s
+        Documentation=https://k3s.io
+        Wants=network-online.target
+        After=network-online.target
+
+        [Service]
+        Type=notify
+        ExecStartPre=-/sbin/modprobe br_netfilter
+        ExecStartPre=-/sbin/modprobe overlay
+        ExecStart=/opt/bin/k3s server
+        KillMode=process
+        Delegate=yes
+        LimitNOFILE=1048576
+        LimitNPROC=infinity
+        LimitCORE=infinity
+        TasksMax=infinity
+        TimeoutStartSec=0
+        Restart=always
+        RestartSec=5s
+
+        [Install]
+        WantedBy=multi-user.target

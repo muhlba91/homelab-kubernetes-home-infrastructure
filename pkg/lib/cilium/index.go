@@ -3,11 +3,10 @@ package cilium
 import (
 	"fmt"
 
-	"github.com/rs/zerolog/log"
-
 	"github.com/muhlba91/pulumi-shared-library/pkg/util/template"
 	"github.com/pulumi/pulumi-command/sdk/go/command/local"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+	"github.com/rs/zerolog/log"
 
 	"github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/lib/config"
 	cilConf "github.com/muhlba91/homelab-kubernetes-home-infrastructure/pkg/model/config/cilium"
@@ -22,17 +21,19 @@ func DeployCilium(
 	ctx *pulumi.Context,
 	ciliumConfig *cilConf.Config,
 	pulumiOptions ...pulumi.ResourceOption,
-) pulumi.StringOutput {
+) error {
 	rendered, errRender := template.Render("./assets/helm/cilium.yml.j2", map[string]any{
-		"network": ciliumConfig,
+		"network":     ciliumConfig,
+		"environment": config.Environment,
 	})
 	if errRender != nil {
 		log.Error().Err(errRender).Msg("[cilium] failed to render values file")
+		return errRender
 	}
 
 	values := file.WriteAndUpload(ctx, "cilium_values.yml", pulumi.String(rendered))
 
-	command, errCmd := local.NewCommand(ctx, "helm-cilium", &local.CommandArgs{
+	_, errCmd := local.NewCommand(ctx, "helm-cilium", &local.CommandArgs{
 		Create: pulumi.String("./assets/helm/install.sh"),
 		Environment: pulumi.StringMap{
 			"ENVIRONMENT":          pulumi.String(config.Environment),
@@ -46,7 +47,8 @@ func DeployCilium(
 	}, pulumiOptions...)
 	if errCmd != nil {
 		log.Error().Err(errCmd).Msg("[cilium] failed to create helm command")
+		return errCmd
 	}
 
-	return command.Stdout
+	return nil
 }
