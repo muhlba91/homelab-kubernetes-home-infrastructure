@@ -86,9 +86,9 @@ patches:
         value:
           requests:
             cpu: 27m
-            memory: 203Mi
-          limits:
             memory: 256Mi
+          limits:
+            memory: 512Mi
     target:
       kind: Deployment
       name: source-controller
