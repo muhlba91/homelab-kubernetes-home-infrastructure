@@ -23,9 +23,7 @@ config:
       enabled: true
     nameservers:
       - 10.0.0.1
-      - 1.1.1.1
       - 2a01:aea0:dd3:25a::1
-      - 2606:4700:4700::1111
   home_cluster-infrastructure-proxmox:secretStores:
     vault: true
     vaultMount: kubernetes-home-cluster
