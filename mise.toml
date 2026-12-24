@@ -15,4 +15,4 @@ fnox = { version = "v1.54.0", workflow = "release.yml" }
 vault = "2.2.3"
 jq = "1.8.2"
 shellcheck = "0.12.0"
-rumdl = "v0.4.3"
+rumdl = "v0.4.4"
