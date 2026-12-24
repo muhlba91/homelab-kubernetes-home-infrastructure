@@ -7,7 +7,7 @@ require (
 	github.com/muhlba91/pulumi-shared-library v0.0.0-20261224065617-1a421bf1199d
 	github.com/pulumi/pulumi-command/sdk v1.3.0
 	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.2
-	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.3
+	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.4
 	github.com/pulumi/pulumi/sdk/v3 v3.283.0
 	github.com/pulumiverse/pulumi-scaleway/sdk v1.65.0
 	github.com/rs/zerolog v1.35.1
