@@ -274,10 +274,10 @@ storage:
           stop_uncordon
 
           echo "shutdown started, draining ${node}"
-          # the Rook pods and CSI controllers keep running until systemd stops them, so the other pods can still unmount
+          # the Rook pods and the RBD CSI controller keep running until systemd stops them, so the other pods can still unmount
           # and detach their volumes; 150s for the drain and 90s for the detaches stay below logind's InhibitDelayMaxSec
           drain_rc=0
-          csi='rook-ceph.rbd.csi.ceph.com-ctrlplugin,rook-ceph.cephfs.csi.ceph.com-ctrlplugin'
+          csi='rook-ceph.rbd.csi.ceph.com-ctrlplugin'
           kubectl drain "${node}" --pod-selector="!rook_cluster,app notin (${csi})" --ignore-daemonsets --delete-emptydir-data \
             --force --disable-eviction --timeout=150s || drain_rc=$?
           if [ "${drain_rc}" -ne 0 ]; then
