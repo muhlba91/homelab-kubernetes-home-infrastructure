@@ -170,6 +170,9 @@ func validateConfig(
 	if machine.Storage.RootSizeGiB < 0 {
 		return errors.New("flatcar.machine.storage.rootSizeGiB must not be negative")
 	}
+	if machine.Storage.LocalPersistentVolumeEnabled() && machine.Storage.LocalPersistentVolume.Size <= 0 {
+		return errors.New("flatcar.machine.storage.localPersistentVolume.size must be positive")
+	}
 	// the cluster is dual-stack, and k3s needs a node IP of each family
 	if machine.Network == nil || machine.Network.MAC == "" || machine.Network.IPv4 == "" ||
 		machine.Network.IPv6 == "" {

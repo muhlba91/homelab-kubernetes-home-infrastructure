@@ -39,6 +39,9 @@ config:
         mac: "e4:1d:98:8e:08:08"
       storage:
         disk: /dev/disk/by-id/nvme-WD_BLACK_SN850X_2000GB_24129H4A3G03
+        localPersistentVolume:
+          enabled: true
+          size: 100
     cluster:
       network:
         podSubnets:

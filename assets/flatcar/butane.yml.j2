@@ -171,6 +171,141 @@ storage:
         inline: |
           [Login]
           InhibitDelayMaxSec=270
+{{- if .flatcar.Machine.Storage.LocalPersistentVolumeEnabled }}
+    # OpenEBS LVM LocalPV provisions from this volume group; the file on DATA survives a reset
+    - path: /opt/bin/local-pv-volume-group
+      mode: 0755
+      overwrite: true
+      contents:
+        inline: |
+          #!/bin/sh
+          # LVM volume group for local persistent volumes, on a loop device over a file
+          set -eu
+          # the image holds the data of every volume
+          umask 077
+
+          vg=local-pv
+          image=/var/lib/local-pv/volume-group.img
+          size_gib={{ .flatcar.Machine.Storage.LocalPersistentVolume.Size }}
+          discard={{ .flatcar.Machine.Storage.LocalPersistentVolume.Discard }}
+          bytes=$((size_gib * 1024 * 1024 * 1024))
+
+          # a failing query must not read as "not attached"
+          loop_device() {
+            devices=$(losetup --noheadings --output NAME --associated "$1") || return 1
+            printf '%s\n' "${devices}" | head -n 1
+          }
+
+          # a volume keeps the discard limit it was activated with until its table is loaded again
+          reload_volumes() {
+            volumes=$(lvs --noheadings --options lv_dm_path --select lv_active=active "${vg}") || return 1
+            for volume in ${volumes}; do
+              limit_now=$(cat "/sys/class/block/$(basename "$(readlink -f "${volume}")")/queue/discard_max_bytes") || return 1
+              if { [ "${discard}" = true ] && [ "${limit_now}" = 0 ]; } || { [ "${discard}" != true ] && [ "${limit_now}" != 0 ]; }; then
+                table=$(dmsetup table "${volume}") || return 1
+                printf '%s\n' "${table}" | dmsetup reload "${volume}" || return 1
+                dmsetup resume "${volume}" || return 1
+              fi
+            done
+          }
+
+          # removes what an unfinished creation left behind, so that it does not fill /var
+          remove_unfinished() {
+            [ -e "${new}" ] || return 0
+            dev=$(loop_device "${new}")
+            if [ -n "${dev}" ]; then
+              vgchange -an "${vg}" || true
+              losetup -d "${dev}" || true
+            fi
+            rm -f "${new}"
+          }
+
+          # built under a temporary name, so that the image only ever exists with a complete volume group
+          create() {
+            new="${image}.new"
+            echo "creating ${image} with ${size_gib} GiB" >&2
+            mkdir -p "${image%/*}"
+            remove_unfinished
+            trap remove_unfinished EXIT
+            fallocate -l "${bytes}" "${new}"
+            dev=$(losetup --find --show "${new}")
+            pvcreate "${dev}"
+            # only this script activates the group, after it has set the discard limit
+            vgcreate --setautoactivation n "${vg}" "${dev}"
+            vgchange -an "${vg}"
+            losetup -d "${dev}"
+            sync "${new}"
+            mv "${new}" "${image}"
+            sync "${image%/*}"
+            trap - EXIT
+          }
+
+          start() {
+            [ -e "${image}" ] || create
+            dev=$(loop_device "${image}")
+            [ -n "${dev}" ] || dev=$(losetup --find --show "${image}")
+            # never initialize an existing image, it may hold data
+            if [ "$(pvs --noheadings --options vg_name "${dev}" | tr -d ' ')" != "${vg}" ]; then
+              losetup -d "${dev}"
+              echo "ERROR: ${image} has no volume group ${vg}" >&2
+              exit 1
+            fi
+            # 3: a step failed and the rest still ran, see SuccessExitStatus of the unit
+            rc=0
+            losetup --direct-io=on "${dev}" || rc=3
+            # only grows; a failure keeps the old size. Without discard, also reserves again what was freed
+            current=$(stat -c %s "${image}")
+            if [ "${current}" -gt "${bytes}" ]; then
+              echo "WARNING: ${image} is larger than ${size_gib} GiB, shrinking is not supported" >&2
+            elif { [ "${current}" -lt "${bytes}" ] || [ "${discard}" != true ]; } && ! fallocate -l "${bytes}" "${image}"; then
+              echo "ERROR: failed to reserve ${size_gib} GiB for ${image}" >&2
+              truncate -s "${current}" "${image}"
+              rc=3
+            fi
+            losetup -c "${dev}" || rc=3
+            pvresize "${dev}" || rc=3
+            # discards punch holes into the image and give up its reserved space; set before the volumes are activated
+            queue="/sys/block/${dev#/dev/}/queue"
+            limit=0
+            [ "${discard}" != true ] || limit=$(cat "${queue}/discard_max_hw_bytes")
+            echo "${limit}" >"${queue}/discard_max_bytes" || rc=3
+            vgchange -ay "${vg}" || rc=3
+            reload_volumes || rc=3
+            exit "${rc}"
+          }
+
+          shutting_down() { [ "$(systemctl is-system-running)" = stopping ]; }
+
+          stop() {
+            dev=$(loop_device "${image}")
+            [ -n "${dev}" ] || return 0
+            # containers outlive k3s, so at shutdown retry until systemd has stopped them
+            for _ in $(seq 60); do
+              if shutting_down; then
+                awk '$1 ~ "^/dev/(mapper/local--pv-|local-pv/)" { print $2 }' /proc/mounts |
+                  while read -r target; do umount "${target}" || true; done
+              fi
+              if vgchange -an "${vg}"; then
+                losetup -d "${dev}"
+                return 0
+              fi
+              # outside a shutdown, volumes in use are left alone
+              shutting_down || break
+              sleep 2
+            done
+            echo "ERROR: failed to deactivate volume group ${vg}" >&2
+            return 1
+          }
+
+          case "${1:-}" in
+            start) start ;;
+            stop) stop ;;
+            *)
+              echo "usage: $0 start|stop" >&2
+              exit 2
+              ;;
+          esac
+{{- end }}
     - path: /opt/bin/k3s
       mode: 0755
       overwrite: true
@@ -225,11 +360,14 @@ storage:
         inline: |
           #!/bin/sh
           # drains the node when a shutdown starts, so Ceph stops only after every RBD volume is unmapped
+          # and the local-pv volume group only after its volumes are unmounted
           set -eu
 
           kubectl() { /opt/bin/k3s kubectl "$@"; }
           api_ready() { kubectl --request-timeout=5s get --raw=/readyz >/dev/null 2>&1; }
           mapped() { find /sys/bus/rbd/devices -mindepth 1 -maxdepth 1 2>/dev/null | wc -l; }
+          # device-mapper doubles the hyphen of the volume group name
+          local_mounted() { grep -cE '^/dev/(mapper/local--pv-|local-pv/)' /proc/mounts || true; }
           attached() { kubectl --request-timeout=5s get volumeattachments -o name 2>/dev/null | wc -l; }
           preparing() {
             busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
@@ -275,7 +413,7 @@ storage:
 
           echo "shutdown started, draining ${node}"
           # the Rook pods and the RBD CSI controller keep running until systemd stops them, so the other pods can still unmount
-          # and detach their volumes; 150s for the drain and 90s for the detaches stay below logind's InhibitDelayMaxSec
+          # and detach their volumes; 150s for the drain and 90s for the detaches and unmounts stay below logind's InhibitDelayMaxSec
           drain_rc=0
           csi='rook-ceph.rbd.csi.ceph.com-ctrlplugin'
           kubectl drain "${node}" --pod-selector="!rook_cluster,app notin (${csi})" --ignore-daemonsets --delete-emptydir-data \
@@ -286,11 +424,11 @@ storage:
           # skip waiting if the API is down (nothing could be evicted)
           if [ "${drain_rc}" -eq 0 ] || api_ready; then
             for _ in $(seq 45); do
-              [ "$(mapped)" -eq 0 ] && [ "$(attached)" -eq 0 ] && break
+              [ "$(mapped)" -eq 0 ] && [ "$(attached)" -eq 0 ] && [ "$(local_mounted)" -eq 0 ] && break
               sleep 2
             done
           fi
-          echo "drained ${node}, mapped RBD devices: $(mapped), volume attachments: $(attached)"
+          echo "drained ${node}, mapped RBD devices: $(mapped), volume attachments: $(attached), local volume mounts: $(local_mounted)"
 systemd:
   units:
     # mounted after switch-root, not by Ignition: Flatcar's initrd keeps the symlink that makes /etc writable in ROOT's /var
@@ -323,6 +461,31 @@ systemd:
 
         [Install]
         WantedBy=multi-user.target
+{{- if .flatcar.Machine.Storage.LocalPersistentVolumeEnabled }}
+    # k3s does not require it, so k3s starts without the volume group; stops after k3s and before /var is unmounted
+    - name: local-pv-volume-group.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Volume group for local persistent volumes
+        Requires=var.mount
+        After=var.mount
+        Before=k3s.service
+
+        [Service]
+        Type=oneshot
+        RemainAfterExit=yes
+        ExecStart=/opt/bin/local-pv-volume-group start
+        ExecStop=/opt/bin/local-pv-volume-group stop
+        # 3: a step failed, possibly activating a volume; what is active must still be stopped
+        SuccessExitStatus=3
+        # a hanging start must not keep k3s from starting
+        TimeoutStartSec=120
+        TimeoutStopSec=150
+
+        [Install]
+        WantedBy=multi-user.target
+{{- end }}
     # weekly trim of the mounted filesystems, so that the disk learns which blocks are free
     - name: fstrim.timer
       enabled: true

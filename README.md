@@ -97,6 +97,35 @@ sudo systemctl reboot
 
 With `flatcar.autoReset` enabled, `pulumi up` does this itself: it stores every changed Ignition on the node and, if the configuration differs from `/etc/flatcar/config-hash`, resets the node, clears the upgrade labels and reboots it. That hash leaves out the k3s release, so a new k3s version never resets the node; the system-upgrade-controller applies it. Any other change to the rendered Ignition resets it, including an update of the Butane library or a new key in `assets/ssh/`. A reset wipes `ROOT` and reboots the node, and `k3s-kubeconfig` waits until k3s is back; a node installed without that file is reset on the first `pulumi up` with the flag.
 
+### Local Persistent Volumes
+
+With `flatcar.machine.storage.localPersistentVolume.enabled`, `local-pv-volume-group.service` provides the LVM volume group `local-pv` (for [OpenEBS LVM LocalPV](https://github.com/openebs/lvm-localpv)) on a loop device over `/var/lib/local-pv/volume-group.img`. The file and the volume group are created only if the file does not exist. The file takes its size from `DATA`, which k3s and etcd share; a reset keeps it, wiping the install disk destroys it with all local volumes. k3s starts even if the unit fails. On shutdown, `k3s-drain` waits for the volumes to be unmounted before the unit deactivates the group; otherwise the unit cannot be stopped while volumes are in use.
+
+A failed step, including activating a volume, does not necessarily fail the unit: check `journalctl -u local-pv-volume-group` after a boot, and the output of the script after running it by hand.
+
+With `flatcar.autoReset`, `pulumi up` applies every change below by resetting and rebooting the node. Without it, a running node is changed by hand:
+
+- enable: set `enabled` and `size`, run `pulumi up`, then copy the script, the unit and the new `/opt/bin/k3s-drain` from the rendered Ignition to the node, run `systemctl daemon-reload`, enable and start the unit, and restart `k3s-drain.service`.
+- grow or switch `discard`: see below. Do not grow a volume at the same time.
+
+To grow the volume group, raise `size` and run `pulumi up`. Without `flatcar.autoReset`, a running node keeps its old script, so set `size_gib` in it and run it again; volumes stay in use. Shrinking is not supported.
+
+```bash
+# on the node: apply the new size in GiB
+size=200
+sudo sed -i "s/^size_gib=.*/size_gib=${size}/" /opt/bin/local-pv-volume-group
+sudo /opt/bin/local-pv-volume-group start
+```
+
+Unless `discard` is set, discards are turned off on the loop device, so the file keeps its space and `fstrim` in a volume has no effect. To switch it, set `discard` and run `pulumi up`, then:
+
+```bash
+# on the node: apply the new setting (true or false)
+discard=true
+sudo sed -i "s/^discard=.*/discard=${discard}/" /opt/bin/local-pv-volume-group
+sudo /opt/bin/local-pv-volume-group start
+```
+
 ### Recreating the Node
 
 If the node is reinstalled with new disks for the same stack, install it again from the Ignition. `k3s-kubeconfig` and `helm-cilium` are create-only Pulumi commands, so they need to be replaced (`k3s-kubeconfig` also re-runs when the Ignition changes or a new month starts). `helm-cilium` re-runs neither when the Cilium values nor when the kubeconfig changes; the latter is on purpose, because a rotated client certificate must not install Cilium again.
@@ -296,6 +325,10 @@ flatcar:
     storage:
       disk: the install disk as a stable /dev/disk/by-id path, also passed to flatcar-install; Ignition partitions it again on every reset
       rootSizeGiB: the size of the ROOT partition in GiB; DATA takes the rest of the disk (optional, default: 64)
+      localPersistentVolume: # volume group for Kubernetes local persistent volumes (optional)
+        enabled: creates and activates the volume group (optional, default: false)
+        size: the size of the backing file in GiB (required when enabled)
+        discard: lets the volumes free blocks of the file, which gives up its reserved space (optional, default: false)
 ```
 
 ### Cluster Integration

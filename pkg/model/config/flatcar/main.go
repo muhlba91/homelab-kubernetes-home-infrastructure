@@ -77,6 +77,23 @@ type MachineStorageConfig struct {
 	Disk string `yaml:"disk,omitempty"`
 	// RootSizeGiB is the size of the ROOT partition in GiB; the DATA partition takes the rest of the disk. Defaults to 64.
 	RootSizeGiB int `yaml:"rootSizeGiB,omitempty"`
+	// LocalPersistentVolume is the volume group for Kubernetes local persistent volumes.
+	LocalPersistentVolume *LocalPersistentVolumeConfig `yaml:"localPersistentVolume,omitempty"`
+}
+
+// LocalPersistentVolumeConfig defines the file-backed LVM volume group on the DATA partition.
+type LocalPersistentVolumeConfig struct {
+	// Enabled creates and activates the volume group. Defaults to false.
+	Enabled bool `yaml:"enabled,omitempty"`
+	// Size is the size of the backing file in GiB; required if enabled.
+	Size int `yaml:"size,omitempty"`
+	// Discard lets the volumes free blocks of the backing file, which gives up its reserved space. Defaults to false.
+	Discard bool `yaml:"discard,omitempty"`
+}
+
+// LocalPersistentVolumeEnabled reports whether the volume group for local persistent volumes is enabled.
+func (s *MachineStorageConfig) LocalPersistentVolumeEnabled() bool {
+	return s.LocalPersistentVolume != nil && s.LocalPersistentVolume.Enabled
 }
 
 // RootSizeMiB returns the size of the ROOT partition in MiB.
