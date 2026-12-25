@@ -106,7 +106,7 @@ A failed step, including activating a volume, does not necessarily fail the unit
 With `flatcar.autoReset`, `pulumi up` applies every change below by resetting and rebooting the node. Without it, a running node is changed by hand:
 
 - enable: set `enabled` and `size`, run `pulumi up`, then copy the script, the unit and the new `/opt/bin/k3s-drain` from the rendered Ignition to the node, run `systemctl daemon-reload`, enable and start the unit, and restart `k3s-drain.service`.
-- grow or switch `discard`: see below. Do not grow a volume at the same time.
+- grow or switch `discard`: see below.
 
 To grow the volume group, raise `size` and run `pulumi up`. Without `flatcar.autoReset`, a running node keeps its old script, so set `size_gib` in it and run it again; volumes stay in use. Shrinking is not supported.
 
@@ -117,13 +117,13 @@ sudo sed -i "s/^size_gib=.*/size_gib=${size}/" /opt/bin/local-pv-volume-group
 sudo /opt/bin/local-pv-volume-group start
 ```
 
-Unless `discard` is set, discards are turned off on the loop device, so the file keeps its space and `fstrim` in a volume has no effect. To switch it, set `discard` and run `pulumi up`, then:
+Unless `discard` is set, discards are turned off on the loop device, so the file keeps its space and `fstrim` in a volume has no effect. To switch it, set `discard` and run `pulumi up`. A running node cannot turn discards back on for its loop device, so a change applies from the next boot:
 
 ```bash
-# on the node: apply the new setting (true or false)
+# on the node: set the new value (true or false), then reboot
 discard=true
 sudo sed -i "s/^discard=.*/discard=${discard}/" /opt/bin/local-pv-volume-group
-sudo /opt/bin/local-pv-volume-group start
+sudo systemctl reboot
 ```
 
 ### Recreating the Node

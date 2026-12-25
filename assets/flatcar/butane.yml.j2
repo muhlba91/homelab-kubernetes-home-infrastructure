@@ -196,19 +196,6 @@ storage:
             printf '%s\n' "${devices}" | head -n 1
           }
 
-          # a volume keeps the discard limit it was activated with until its table is loaded again
-          reload_volumes() {
-            volumes=$(lvs --noheadings --options lv_dm_path --select lv_active=active "${vg}") || return 1
-            for volume in ${volumes}; do
-              limit_now=$(cat "/sys/class/block/$(basename "$(readlink -f "${volume}")")/queue/discard_max_bytes") || return 1
-              if { [ "${discard}" = true ] && [ "${limit_now}" = 0 ]; } || { [ "${discard}" != true ] && [ "${limit_now}" != 0 ]; }; then
-                table=$(dmsetup table "${volume}") || return 1
-                printf '%s\n' "${table}" | dmsetup reload "${volume}" || return 1
-                dmsetup resume "${volume}" || return 1
-              fi
-            done
-          }
-
           # removes what an unfinished creation left behind, so that it does not fill /var
           remove_unfinished() {
             [ -e "${new}" ] || return 0
@@ -264,13 +251,10 @@ storage:
             fi
             losetup -c "${dev}" || rc=3
             pvresize "${dev}" || rc=3
-            # discards punch holes into the image and give up its reserved space; set before the volumes are activated
-            queue="/sys/block/${dev#/dev/}/queue"
-            limit=0
-            [ "${discard}" != true ] || limit=$(cat "${queue}/discard_max_hw_bytes")
-            echo "${limit}" >"${queue}/discard_max_bytes" || rc=3
+            # discards punch holes into the image and give up its reserved space. A new loop device allows them,
+            # and a limit of 0 cannot be raised again. Set before the volumes are activated
+            [ "${discard}" = true ] || echo 0 >"/sys/block/${dev#/dev/}/queue/discard_max_bytes" || rc=3
             vgchange -ay "${vg}" || rc=3
-            reload_volumes || rc=3
             exit "${rc}"
           }
 
