@@ -502,6 +502,9 @@ systemd:
       mask: true
     - name: google-oslogin-cache.service
       mask: true
+    # fails every night: the only systemd-sysupdate transfer is the no-op one; update-engine updates the OS
+    - name: systemd-sysupdate-reboot.timer
+      mask: true
     - name: sshd.socket
       dropins:
         - name: 10-listen.conf
