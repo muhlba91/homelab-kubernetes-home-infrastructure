@@ -323,6 +323,9 @@ systemd:
 
         [Install]
         WantedBy=multi-user.target
+    # weekly trim of the mounted filesystems, so that the disk learns which blocks are free
+    - name: fstrim.timer
+      enabled: true
     # replaces kubelet graceful shutdown: drains the node before systemd stops k3s and the Ceph pods
     - name: k3s-drain.service
       enabled: true

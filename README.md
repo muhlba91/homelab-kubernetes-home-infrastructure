@@ -41,6 +41,8 @@ blkdiscard -z -f <disk>
 
 On first boot, Ignition partitions the disk into `ROOT` and `DATA`. `DATA` is mounted at `/var` and holds the k3s data (etcd, images), the kubelet and the Rook mon store.
 
+Every node trims its filesystems weekly (`fstrim.timer`); on a node installed without it, run `sudo systemctl enable --now fstrim.timer`.
+
 Extra SSH public keys for the `core` user can be added to `assets/ssh/`, one key per `*.pub` file.
 
 The node of the stack `hochschule-burgenland` (`hochschule-burgenland-cluster-001`) is a libvirt VM on the bare-metal NixOS router and hypervisor host of the site `hetzner-fra-router-001`. `libvirt/hochschule-burgenland-cluster-001.yml` still describes the previous Talos VM; passing the Ignition needs `fw_cfg` support in the router tool.
