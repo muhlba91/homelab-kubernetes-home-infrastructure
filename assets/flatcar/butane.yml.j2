@@ -134,6 +134,13 @@ storage:
           vm.max_map_count=131060
           fs.inotify.max_user_instances=8192
           fs.inotify.max_user_watches=1048576
+    # link power saving is a suspect for slow writes on the SATA disks
+    - path: /etc/udev/rules.d/60-sata-link-power.rules
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          ACTION=="add|change", SUBSYSTEM=="scsi_host", TEST=="link_power_management_policy", ATTR{link_power_management_policy}="max_performance"
     - path: /etc/modules-load.d/kubernetes.conf
       mode: 0644
       overwrite: true
