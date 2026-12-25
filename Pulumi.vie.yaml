@@ -29,6 +29,8 @@ config:
     vaultMount: kubernetes-home-cluster
   home_cluster-infrastructure-proxmox:flatcar:
     channel: beta
+    rebootWindow:
+      start: "04:00"
     machine:
       hostname: home-cluster-001
       network:
