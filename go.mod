@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/coreos/butane v0.29.0
-	github.com/muhlba91/pulumi-shared-library v0.0.0-20261229202430-41b5224ed884
+	github.com/muhlba91/pulumi-shared-library v0.0.0-20261230065134-3bbf9c91e213
 	github.com/pulumi/pulumi-command/sdk v1.3.0
 	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.2
 	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.4
