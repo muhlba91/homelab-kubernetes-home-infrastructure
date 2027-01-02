@@ -10,7 +10,7 @@ require (
 	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.4
 	github.com/pulumi/pulumi/sdk/v3 v3.284.0
 	github.com/pulumiverse/pulumi-scaleway/sdk v1.65.0
-	github.com/rs/zerolog v1.35.1
+	github.com/rs/zerolog v1.36.0
 )
 
 require (
